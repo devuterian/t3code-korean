@@ -1,0 +1,46 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 1d257228877aeab6a04ee143c0aad5a209d3e6a5..82ba5ccdff4d38e4205443d6af96ae2802985133 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -879,11 +879,17 @@ function ownOption(options, key) {
+ function invalidSelection(name, value, options) {
+ 	return /* @__PURE__ */ new RangeError(`The ICU variable "${name}" value ${JSON.stringify(String(value))} did not match any of: ${Object.keys(options).join(", ")}.`);
+ }
++const resolvedLocales = /* @__PURE__ */ new Map();
+ function resolveLocale(locales) {
+ 	if (typeof Intl.Locale === "undefined") return void 0;
++	const key = typeof locales === "string" ? locales : locales.join(",");
++	const cached = resolvedLocales.get(key);
++	if (cached) return cached;
+ 	const supported = Intl.NumberFormat.supportedLocalesOf(locales)[0];
+ 	const requested = typeof locales === "string" ? locales : locales[0];
+-	return new Intl.Locale(supported ?? requested);
++	const resolved = new Intl.Locale(supported ?? requested);
++	resolvedLocales.set(key, resolved);
++	return resolved;
+ }
+ //#endregion
+ //#region src/printer.ts
+diff --git a/dist/index.mjs b/dist/index.mjs
+index a54f2235227290efe761215b30da542562b2e77f..4a1f1339ed9a83735fa755c367e6658818f1bb33 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -878,11 +878,17 @@ function ownOption(options, key) {
+ function invalidSelection(name, value, options) {
+ 	return /* @__PURE__ */ new RangeError(`The ICU variable "${name}" value ${JSON.stringify(String(value))} did not match any of: ${Object.keys(options).join(", ")}.`);
+ }
++const resolvedLocales = /* @__PURE__ */ new Map();
+ function resolveLocale(locales) {
+ 	if (typeof Intl.Locale === "undefined") return void 0;
++	const key = typeof locales === "string" ? locales : locales.join(",");
++	const cached = resolvedLocales.get(key);
++	if (cached) return cached;
+ 	const supported = Intl.NumberFormat.supportedLocalesOf(locales)[0];
+ 	const requested = typeof locales === "string" ? locales : locales[0];
+-	return new Intl.Locale(supported ?? requested);
++	const resolved = new Intl.Locale(supported ?? requested);
++	resolvedLocales.set(key, resolved);
++	return resolved;
+ }
+ //#endregion
+ //#region src/printer.ts

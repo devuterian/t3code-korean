@@ -132,6 +132,7 @@ overrides:
   electron-updater: 6.8.9
   expo-modules-core: 58.0.30
   gt-i18n: 1.0.40
+  "@generaltranslation/icu": 0.1.2
   # Keep jsdom's optional peer consistent so Vite+ has one test-runner instance.
   "@exodus/bytes>@noble/hashes": "1.8.0"
   # Earlier React Navigation declarations create a circular type alias in TypeScript 7.
@@ -290,6 +291,9 @@ patchedDependencies:
   react-native-pdf-jsi@6.1.0: patches/react-native-pdf-jsi@6.1.0.patch
   # Korean fork: gt() outside English hashes each source string on every render; remember the hashes.
   gt-i18n@1.0.40: patches/gt-i18n@1.0.40.patch
+  # Korean fork: every message format re-ran Intl.NumberFormat.supportedLocalesOf, which costs
+  # milliseconds on Android Hermes and blocked mobile startup for seconds; resolve each locale once.
+  "@generaltranslation/icu@0.1.2": patches/@generaltranslation__icu@0.1.2.patch
 
 # Unmet peers fail resolution, so a pin outside a dependency's peer range is
 # caught when the lockfile changes instead of scrolling past as a warning.
