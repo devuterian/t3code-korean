@@ -371,7 +371,7 @@ patchedDependencies:
   '@effect/vitest@4.1.5': dd0bf2b1ae0f63aff0d620ebc67b82d19759b3fa69a608ef85e2a5b40b4d46c5
   '@expo/ui@58.0.27': 9f2547678939f4ec78fe45163b6455aad63d3c80353d7e0cc783f6a61a7ccc2f
   '@ff-labs/fff-node@0.11.0': 93f62a76399b435a76588b2bef237db0a1e85880c1ac0d0759c416e9cc579252
-  '@generaltranslation/icu@0.1.2': 4f4099018edf0699b647400a38a1b9d58133f65a717d6b8b19dfc5ec76606c8d
+  '@generaltranslation/icu@0.1.2': 1ae6d46666ae547d2bac41f11617ed1117ed4ad680b1bb9dac43f6f3d2aab08e
   '@legendapp/list@3.7.3': 970c4f29c604e7f7d0cafdf514feb4ee9fed5cccffdba9d0a70af33cab6082e1
   '@muse-code/sdk@1.4.6': 7b495b607fc5d76b444c7c4d58821e839726a30e6f3c53564f0d59f2d5b42101
   '@pierre/diffs@1.7.0-beta.4': 7edcdd484a99c7ec0b2667499c4cb21d113ec9bea1f8570c0b0a030d33bbf1cd
@@ -15363,9 +15363,9 @@ snapshots:
 
   '@generaltranslation/format@0.1.9':
     dependencies:
-      '@generaltranslation/icu': 0.1.2(patch_hash=4f4099018edf0699b647400a38a1b9d58133f65a717d6b8b19dfc5ec76606c8d)
+      '@generaltranslation/icu': 0.1.2(patch_hash=1ae6d46666ae547d2bac41f11617ed1117ed4ad680b1bb9dac43f6f3d2aab08e)
 
-  '@generaltranslation/icu@0.1.2(patch_hash=4f4099018edf0699b647400a38a1b9d58133f65a717d6b8b19dfc5ec76606c8d)': {}
+  '@generaltranslation/icu@0.1.2(patch_hash=1ae6d46666ae547d2bac41f11617ed1117ed4ad680b1bb9dac43f6f3d2aab08e)': {}
 
   '@generaltranslation/python-extractor@0.2.64':
     dependencies:
@@ -19996,7 +19996,7 @@ snapshots:
     dependencies:
       '@generaltranslation/api': 0.5.6
       '@generaltranslation/format': 0.1.9
-      '@generaltranslation/icu': 0.1.2(patch_hash=4f4099018edf0699b647400a38a1b9d58133f65a717d6b8b19dfc5ec76606c8d)
+      '@generaltranslation/icu': 0.1.2(patch_hash=1ae6d46666ae547d2bac41f11617ed1117ed4ad680b1bb9dac43f6f3d2aab08e)
       '@noble/hashes': 2.4.0
 
   gensync@1.0.0-beta.2: {}
@@ -20150,7 +20150,7 @@ snapshots:
       '@babel/types': 7.29.8
       '@clack/prompts': 1.0.0-alpha.6
       '@generaltranslation/format': 0.1.9
-      '@generaltranslation/icu': 0.1.2(patch_hash=4f4099018edf0699b647400a38a1b9d58133f65a717d6b8b19dfc5ec76606c8d)
+      '@generaltranslation/icu': 0.1.2(patch_hash=1ae6d46666ae547d2bac41f11617ed1117ed4ad680b1bb9dac43f6f3d2aab08e)
       '@generaltranslation/python-extractor': 0.2.64
       '@generaltranslation/supported-locales': 2.1.45
       '@generaltranslation/vue-extractor': 0.1.23(supports-color@8.1.1)

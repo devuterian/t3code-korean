@@ -1,12 +1,36 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index 1d257228877aeab6a04ee143c0aad5a209d3e6a5..82ba5ccdff4d38e4205443d6af96ae2802985133 100644
+index 1d257228877aeab6a04ee143c0aad5a209d3e6a5..ba375475a99c984bf0e3e7de8e3dbdacc690b96c 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
-@@ -879,11 +879,17 @@ function ownOption(options, key) {
+@@ -754,7 +754,8 @@ function formatMessage(message, locales = "en", variables = {}) {
+ 	const parts = formatElements(parse(message, { locale: resolveLocale(locales) }), {
+ 		message,
+ 		locales,
+-		variables
++		variables,
++		...sharedFormatterCaches(locales)
+ 	});
+ 	if (parts.length === 1) return parts[0];
+ 	return parts.length ? parts : "";
+@@ -879,11 +880,31 @@ function ownOption(options, key) {
  function invalidSelection(name, value, options) {
  	return /* @__PURE__ */ new RangeError(`The ICU variable "${name}" value ${JSON.stringify(String(value))} did not match any of: ${Object.keys(options).join(", ")}.`);
  }
 +const resolvedLocales = /* @__PURE__ */ new Map();
++const formatterCachesByLocale = /* @__PURE__ */ new Map();
++function sharedFormatterCaches(locales) {
++	const key = typeof locales === "string" ? locales : locales.join(",");
++	let caches = formatterCachesByLocale.get(key);
++	if (!caches) {
++		caches = {
++			numberFormats: /* @__PURE__ */ new Map(),
++			dateTimeFormats: /* @__PURE__ */ new Map(),
++			pluralRules: /* @__PURE__ */ new Map()
++		};
++		formatterCachesByLocale.set(key, caches);
++	}
++	return caches;
++}
  function resolveLocale(locales) {
  	if (typeof Intl.Locale === "undefined") return void 0;
 +	const key = typeof locales === "string" ? locales : locales.join(",");
@@ -22,14 +46,38 @@ index 1d257228877aeab6a04ee143c0aad5a209d3e6a5..82ba5ccdff4d38e4205443d6af96ae28
  //#endregion
  //#region src/printer.ts
 diff --git a/dist/index.mjs b/dist/index.mjs
-index a54f2235227290efe761215b30da542562b2e77f..4a1f1339ed9a83735fa755c367e6658818f1bb33 100644
+index a54f2235227290efe761215b30da542562b2e77f..9e2509d99f8506e7803141b100cb69c697b9a0bb 100644
 --- a/dist/index.mjs
 +++ b/dist/index.mjs
-@@ -878,11 +878,17 @@ function ownOption(options, key) {
+@@ -753,7 +753,8 @@ function formatMessage(message, locales = "en", variables = {}) {
+ 	const parts = formatElements(parse(message, { locale: resolveLocale(locales) }), {
+ 		message,
+ 		locales,
+-		variables
++		variables,
++		...sharedFormatterCaches(locales)
+ 	});
+ 	if (parts.length === 1) return parts[0];
+ 	return parts.length ? parts : "";
+@@ -878,11 +879,31 @@ function ownOption(options, key) {
  function invalidSelection(name, value, options) {
  	return /* @__PURE__ */ new RangeError(`The ICU variable "${name}" value ${JSON.stringify(String(value))} did not match any of: ${Object.keys(options).join(", ")}.`);
  }
 +const resolvedLocales = /* @__PURE__ */ new Map();
++const formatterCachesByLocale = /* @__PURE__ */ new Map();
++function sharedFormatterCaches(locales) {
++	const key = typeof locales === "string" ? locales : locales.join(",");
++	let caches = formatterCachesByLocale.get(key);
++	if (!caches) {
++		caches = {
++			numberFormats: /* @__PURE__ */ new Map(),
++			dateTimeFormats: /* @__PURE__ */ new Map(),
++			pluralRules: /* @__PURE__ */ new Map()
++		};
++		formatterCachesByLocale.set(key, caches);
++	}
++	return caches;
++}
  function resolveLocale(locales) {
  	if (typeof Intl.Locale === "undefined") return void 0;
 +	const key = typeof locales === "string" ? locales : locales.join(",");
