@@ -1079,6 +1079,8 @@ function deriveTurnFolds(input: {
   runlessWorkActive: boolean;
   liveSubagentEntryIds: ReadonlySet<string>;
   retainedAssistantReplyEntryIds: ReadonlySet<string>;
+  /** Korean fork: false keeps the agent's interim replies visible in a folded turn. */
+  foldInterimResponses?: boolean | undefined;
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
   const interruptedRunIds = new Set<RunId>();
@@ -1218,6 +1220,7 @@ function deriveTurnFolds(input: {
       }
       if (entry.kind === "work" && entry.entry.itemType === "notification") continue;
       if (entry.kind === "work" && entry.entry.questionAnswer !== undefined) continue;
+      if (input.foldInterimResponses === false && entry.kind === "message") continue;
       hiddenEntryIds.add(entry.id);
     }
     if (hiddenEntryIds.size === 0) {
@@ -1584,6 +1587,7 @@ function deriveTimelineTurnFolds(
     | "runlessWorkActive"
     | "runningRunId"
     | "toolCallVisibility"
+    | "foldInterimResponses"
     | "revealedMessageId"
   >,
 ) {
@@ -1604,6 +1608,7 @@ function deriveTimelineTurnFolds(
     runlessWorkActive: input.isWorking && input.runlessWorkActive === true,
     liveSubagentEntryIds: liveSubagentCardEntryIds(timelineEntries),
     retainedAssistantReplyEntryIds: retainedAssistantReplyEntryIds(timelineEntries),
+    foldInterimResponses: input.foldInterimResponses,
     resolve: m,
   });
 }
@@ -1629,6 +1634,8 @@ export function deriveMessagesTimelineRows(
     availableRevertTurnCounts?: ReadonlySet<number> | undefined;
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
+    /** Korean fork: false keeps interim replies visible in folded turns. */
+    foldInterimResponses?: boolean;
     revealedMessageId?: MessageId | null;
   },
   resolve: MessageResolver = m,
@@ -1699,6 +1706,7 @@ export function deriveMessagesTimelineRows(
           runlessWorkActive,
           liveSubagentEntryIds,
           retainedAssistantReplyEntryIds: retainedAssistantReplyIds,
+          foldInterimResponses: input.foldInterimResponses,
           resolve,
         });
   const timelineEntryById = new Map(timelineEntries.map((entry) => [entry.id, entry]));
@@ -2539,6 +2547,7 @@ export function timelineTurnFoldRunIdsByEntryId(
     | "runlessWorkActive"
     | "runningRunId"
     | "toolCallVisibility"
+    | "foldInterimResponses"
     | "revealedMessageId"
   >,
 ): ReadonlyMap<string, RunId> {

@@ -484,6 +484,12 @@ export const ClientSettingsSchema = Schema.Struct({
   ),
   /** Middle-click a scrollable area, then move the pointer to scroll. */
   middleClickAutoscroll: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /** Korean fork: a horizontal trackpad swipe goes back or forward. Off by default. */
+  historySwipeNavigation: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Korean fork: sending while scrolled up jumps to the new turn. Off keeps the reader's place. */
+  jumpToNewTurnOnSend: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Korean fork: settled turns also fold the agent's interim replies, not only its work. */
+  foldInterimResponses: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   diffColorScheme: DiffColorScheme.pipe(
     Schema.withDecodingDefault(Effect.succeed("red-green" as const)),
   ),
@@ -2241,6 +2247,9 @@ export const ClientSettingsPatch = Schema.Struct({
   inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   threadAutoSwitchMode: Schema.optionalKey(ThreadAutoSwitchMode),
   middleClickAutoscroll: Schema.optionalKey(Schema.Boolean),
+  historySwipeNavigation: Schema.optionalKey(Schema.Boolean),
+  jumpToNewTurnOnSend: Schema.optionalKey(Schema.Boolean),
+  foldInterimResponses: Schema.optionalKey(Schema.Boolean),
   diffColorScheme: Schema.optionalKey(DiffColorScheme),
   typingWithSelection: Schema.optionalKey(Schema.Literals(["composer", "cite"])),
   chatWidth: Schema.optionalKey(ChatWidth),

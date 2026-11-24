@@ -657,6 +657,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   }
 
   const preferredToolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
+  const foldInterimResponses = useClientSettings((settings) => settings.foldInterimResponses);
   const screenReaderAnnouncements = useClientSettings(
     (settings) => settings.screenReaderAnnouncements,
   );
@@ -672,6 +673,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         isWorking,
         runlessWorkActive,
         toolCallVisibility,
+        foldInterimResponses,
         revealedMessageId,
       })
     : null;
@@ -716,6 +718,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
         isWorking,
         runlessWorkActive,
         toolCallVisibility,
+        foldInterimResponses,
         revealedMessageId,
       })
     ).get(citedEntry.id);
@@ -777,6 +780,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     availableRevertTurnCounts,
     worktreeSetup,
     toolCallVisibility,
+    foldInterimResponses,
     revealedMessageId,
   });
   const rows = useStableRows(rawRows, listIdentityKey);

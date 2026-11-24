@@ -569,6 +569,15 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.middleClickAutoscroll !== DEFAULT_UNIFIED_SETTINGS.middleClickAutoscroll
       ? [gt("Middle-click autoscroll")]
       : []),
+    ...(settings.historySwipeNavigation !== DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation
+      ? [gt("Trackpad back and forward")]
+      : []),
+    ...(settings.jumpToNewTurnOnSend !== DEFAULT_UNIFIED_SETTINGS.jumpToNewTurnOnSend
+      ? [gt("Jump to new message on send")]
+      : []),
+    ...(settings.foldInterimResponses !== DEFAULT_UNIFIED_SETTINGS.foldInterimResponses
+      ? [gt("Fold interim replies")]
+      : []),
     ...(settings.sidebarProjectGroupingMode !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode
       ? [gt("Project Grouping")]
       : []),
@@ -759,6 +768,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       inAppNotificationsEnabled: DEFAULT_UNIFIED_SETTINGS.inAppNotificationsEnabled,
       threadAutoSwitchMode: DEFAULT_UNIFIED_SETTINGS.threadAutoSwitchMode,
       middleClickAutoscroll: DEFAULT_UNIFIED_SETTINGS.middleClickAutoscroll,
+      historySwipeNavigation: DEFAULT_UNIFIED_SETTINGS.historySwipeNavigation,
+      jumpToNewTurnOnSend: DEFAULT_UNIFIED_SETTINGS.jumpToNewTurnOnSend,
+      foldInterimResponses: DEFAULT_UNIFIED_SETTINGS.foldInterimResponses,
       wordWrap: DEFAULT_UNIFIED_SETTINGS.wordWrap,
       persistComposerContextStrip: DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
       diffFilesCollapsed: DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed,
@@ -991,6 +1003,49 @@ export function GeneralSettingsPanel() {
               checked={settings.middleClickAutoscroll}
               onCheckedChange={(checked) => updateSettings({ middleClickAutoscroll: checked })}
               aria-label={gt("Middle-click autoscroll")}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("history-swipe-navigation")}
+          description={<T>Swipe left or right with two fingers to go back or forward. Mac only.</T>}
+          control={
+            <Switch
+              checked={settings.historySwipeNavigation}
+              onCheckedChange={(checked) => updateSettings({ historySwipeNavigation: checked })}
+              aria-label={gt("Trackpad back and forward")}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("jump-to-new-turn-on-send")}
+          description={
+            <T>
+              When you send while scrolled up, jump to the new message. Off keeps your place and
+              shows the scroll-to-end button.
+            </T>
+          }
+          control={
+            <Switch
+              checked={settings.jumpToNewTurnOnSend}
+              onCheckedChange={(checked) => updateSettings({ jumpToNewTurnOnSend: checked })}
+              aria-label={gt("Jump to new message on send")}
+            />
+          }
+        />
+        <SettingsRow
+          {...setting("fold-interim-responses")}
+          description={
+            <T>
+              When a turn folds, also hide the agent's replies before its last one. Off hides only
+              tool work.
+            </T>
+          }
+          control={
+            <Switch
+              checked={settings.foldInterimResponses}
+              onCheckedChange={(checked) => updateSettings({ foldInterimResponses: checked })}
+              aria-label={gt("Fold interim replies")}
             />
           }
         />

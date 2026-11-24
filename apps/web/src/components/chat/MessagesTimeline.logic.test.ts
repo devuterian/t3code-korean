@@ -1245,6 +1245,20 @@ describe("deriveMessagesTimelineRows", () => {
     expect(
       expandedRows.find((row) => row.kind === "turn-fold" && row.expanded === true),
     ).toBeDefined();
+
+    // Korean fork: with interim folding off, the fold hides only the work.
+    const interimVisibleRows = deriveMessagesTimelineRows({
+      timelineEntries,
+      isWorking: false,
+      activeTurnStartedAt: null,
+      turnDiffSummaries: [],
+      supportsConversationRollback: false,
+      foldInterimResponses: false,
+    });
+    const interimVisibleIds = interimVisibleRows.map((row) => row.id);
+    expect(interimVisibleIds).toContain("turn-fold:turn-1");
+    expect(interimVisibleIds).toContain("assistant-first-entry");
+    expect(interimVisibleIds).not.toContain("work-entry-1");
   });
 
   it.each([1, 2, 3])("folds %i completed activities after the terminal response", (count) => {

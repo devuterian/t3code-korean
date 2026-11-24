@@ -39,6 +39,7 @@ import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { deriveThreadActivityRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
 import type { TimelineEntry } from "../../session-logic";
+import { useClientSettings } from "../../hooks/useSettings";
 
 interface TimelineAnchor {
   readonly threadKey: string | null;
@@ -178,6 +179,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     timelineAnchorMessageId,
     setTimelineAnchor,
   } = input;
+  const jumpToNewTurnOnSend = useClientSettings((settings) => settings.jumpToNewTurnOnSend);
   const [visitState, setVisit] = useState<TimelineFollowVisit>({
     threadKey: activeThreadKey,
     followEnd: true,
@@ -524,6 +526,11 @@ export function useTimelineFollow(input: TimelineFollowInput) {
 
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
+    // Korean fork: a reader scrolled up keeps their place; the pill jumps to the new turn.
+    if (!jumpToNewTurnOnSend && !isTimelineAtLogicalEnd()) {
+      setShowScrollToBottom(true);
+      return;
+    }
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();
     setShowScrollToBottom(false);

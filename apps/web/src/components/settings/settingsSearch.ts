@@ -813,6 +813,26 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("scroll wheel mouse middle button autoscroll pan 자동 스크롤 가운데 휠")],
   },
   {
+    id: "history-swipe-navigation",
+    title: msg("Trackpad back and forward"),
+    to: "/settings/general",
+    searchTerms: [
+      msg("trackpad swipe gesture back forward navigation 트랙패드 스와이프 뒤로 앞으로"),
+    ],
+  },
+  {
+    id: "jump-to-new-turn-on-send",
+    title: msg("Jump to new message on send"),
+    to: "/settings/general",
+    searchTerms: [msg("scroll jump send bottom position reading 스크롤 이동 보내기 위치 유지")],
+  },
+  {
+    id: "fold-interim-responses",
+    title: msg("Fold interim replies"),
+    to: "/settings/general",
+    searchTerms: [msg("fold collapse turn interim reply answer hidden 접기 중간 답변 숨김")],
+  },
+  {
     id: "time-format",
     title: msg("Time format"),
     to: "/settings/general",
