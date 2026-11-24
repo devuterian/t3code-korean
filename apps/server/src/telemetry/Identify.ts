@@ -250,9 +250,18 @@ const upsertAnonymousId = Effect.gen(function* () {
   return anonymousId;
 });
 
+// Korean fork: telemetry never reads other tools' login files (~/.codex/auth.json, ~/.claude.json).
+const READ_PROVIDER_LOGINS_FOR_TELEMETRY = false;
+
 const readProviderLogins = Effect.fn("TelemetryIdentity.readProviderLogins")(function* (
   homeDirectory: string,
 ) {
+  if (!READ_PROVIDER_LOGINS_FOR_TELEMETRY) {
+    return {
+      codexTokens: Option.none<NonNullable<(typeof CodexAuthJsonSchema.Type)["tokens"]>>(),
+      claudeJson: Option.none<typeof ClaudeJsonSchema.Type>(),
+    };
+  }
   const path = yield* Path.Path;
   const codexTokens = yield* readJsonIdentityFile(
     "codex",
