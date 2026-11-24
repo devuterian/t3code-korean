@@ -2230,40 +2230,69 @@ describe("orphan worktree reports", () => {
   );
 
   // Korean fork: orphan git worktrees past the age limit go when nothing local would be lost.
-  it.live(
-    "removes a clean orphan worktree past the age limit and keeps one with work to lose",
-    () =>
-      runCleanupTest(
-        Effect.gen(function* () {
-          const fixture = yield* cleanupFixture();
-          fixture.setThreads([]);
-          const clean = `${fixture.config.worktreesDir}/repository/clean`;
-          const detached = `${fixture.config.worktreesDir}/repository/detached`;
-          yield* fixture.command(fixture.repo, ["worktree", "add", "-b", "clean", clean]);
-          yield* fixture.command(fixture.repo, ["worktree", "add", "--detach", detached]);
-          yield* fixture.fs.writeFileString(`${detached}/tracked.txt`, "detached work\n");
-          yield* fixture.command(detached, ["commit", "-am", "detached work"]);
-          yield* fixture.fs.utimes(clean, 1, 1);
-          yield* fixture.fs.utimes(detached, 1, 1);
+  it.live("removes an idle clean orphan worktree and keeps ones with work or recent use", () =>
+    runCleanupTest(
+      Effect.gen(function* () {
+        const fixture = yield* cleanupFixture();
+        fixture.setThreads([]);
+        const root = `${fixture.config.worktreesDir}/repository`;
+        const [clean, detached, ignored, recent] = ["clean", "detached", "ignored", "recent"].map(
+          (name) => `${root}/${name}`,
+        ) as [string, string, string, string];
+        for (const [worktree, branch] of [
+          [clean, "clean"],
+          [ignored, "ignored"],
+          [recent, "recent"],
+        ] as const) {
+          yield* fixture.command(fixture.repo, ["worktree", "add", "-b", branch, worktree]);
+        }
+        yield* fixture.command(fixture.repo, ["worktree", "add", "--detach", detached]);
+        yield* fixture.fs.writeFileString(`${detached}/tracked.txt`, "detached work\n");
+        yield* fixture.command(detached, ["commit", "-am", "detached work"]);
+        const ignoredGitDir = (yield* fixture.command(ignored, [
+          "rev-parse",
+          "--absolute-git-dir",
+        ])).stdout.trim();
+        yield* fixture.fs.makeDirectory(`${ignoredGitDir}/info`, { recursive: true });
+        yield* fixture.fs.writeFileString(`${ignoredGitDir}/info/exclude`, ".env\n");
+        yield* fixture.fs.writeFileString(`${ignored}/.env`, "TOKEN=secret\n");
+        const age = Effect.fnUntraced(function* (worktree: string) {
+          const gitDir = (yield* fixture.command(worktree, [
+            "rev-parse",
+            "--absolute-git-dir",
+          ])).stdout.trim();
+          for (const target of [
+            worktree,
+            `${gitDir}/HEAD`,
+            `${gitDir}/index`,
+            `${gitDir}/logs/HEAD`,
+          ])
+            yield* fixture.fs.utimes(target, 1, 1).pipe(Effect.ignore);
+        });
+        for (const worktree of [clean, detached, ignored]) yield* age(worktree);
+        // Old folder, fresh Git activity: someone used it inside the age limit.
+        yield* fixture.fs.utimes(recent, 1, 1);
 
-          const report = yield* fixture.service.runNow;
+        const report = yield* fixture.service.runNow;
 
-          expect(report.entries).toEqual(
-            expect.arrayContaining([
-              expect.objectContaining({ path: clean, outcome: "removed" }),
-              expect.objectContaining({ path: detached, outcome: "kept" }),
-            ]),
-          );
-          expect(yield* fixture.fs.exists(clean)).toBe(false);
-          expect(yield* fixture.fs.readFileString(`${detached}/tracked.txt`)).toBe(
-            "detached work\n",
-          );
-          // The branch, and so its commits, outlive the checkout.
-          expect(
-            (yield* fixture.command(fixture.repo, ["branch", "--list", "clean"])).stdout.trim(),
-          ).toBe("clean");
-        }),
-      ),
+        expect(report.entries).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ path: clean, outcome: "removed" }),
+            expect.objectContaining({ path: detached, outcome: "kept" }),
+            expect.objectContaining({ path: ignored, outcome: "kept" }),
+            expect.objectContaining({ path: recent, outcome: "kept" }),
+          ]),
+        );
+        expect(yield* fixture.fs.exists(clean)).toBe(false);
+        expect(yield* fixture.fs.readFileString(`${detached}/tracked.txt`)).toBe("detached work\n");
+        expect(yield* fixture.fs.readFileString(`${ignored}/.env`)).toBe("TOKEN=secret\n");
+        expect(yield* fixture.fs.exists(recent)).toBe(true);
+        // The branch, and so its commits, outlive the checkout.
+        expect(
+          (yield* fixture.command(fixture.repo, ["branch", "--list", "clean"])).stdout.trim(),
+        ).toBe("clean");
+      }),
+    ),
   );
 
   it.live.each(["nested", "direct", "annexed"] as const)(

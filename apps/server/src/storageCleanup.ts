@@ -542,19 +542,50 @@ const make = Effect.gen(function* () {
 
   /**
    * Korean fork: removes a git worktree no thread uses, or says why it stays. Stricter than thread
-   * cleanup: untracked files always keep it, and so do submodules and commits on no branch.
+   * cleanup: any untracked or ignored file other than node_modules keeps it, and so do submodules,
+   * commits on no ref, Git activity inside the age limit, and a project rule that keeps worktrees.
    */
   const removeOrphanWorktree = Effect.fn("StorageCleanup.removeOrphanWorktree")(function* (
     worktreePath: string,
-    rules: WorktreeCleanupRules,
+    serverSettings: ServerSettings,
+    projects: ReadonlyArray<{ readonly projectId: ProjectId; readonly workspaceRoot: string }>,
+    now: number,
   ) {
-    const strict: WorktreeCleanupRules = {
-      ...rules,
-      worktreeKeepWhen:
-        rules.worktreeKeepWhen === "tracked-changes"
-          ? "uncommitted-changes"
-          : rules.worktreeKeepWhen,
-    };
+    const repository = yield* worktreeRepository(worktreePath);
+    const repositoryReal = yield* fs
+      .realPath(repository)
+      .pipe(Effect.orElseSucceed(() => repository));
+    // Every project in this repository must allow removal; the longest age limit applies.
+    const ruleSets: WorktreeCleanupRules[] = [];
+    for (const project of projects) {
+      const root = path.resolve(project.workspaceRoot);
+      const real = yield* fs.realPath(root).pipe(Effect.orElseSucceed(() => root));
+      if (pathKey(real) === pathKey(repositoryReal) || inside(repositoryReal, real))
+        ruleSets.push(resolveWorktreeCleanup(serverSettings, project.projectId));
+    }
+    if (ruleSets.length === 0) ruleSets.push(resolveWorktreeCleanup(serverSettings, null));
+    if (ruleSets.some((rules) => rules.worktreeAfterDays === null)) return "kept by worktree rules";
+    const days = Math.max(...ruleSets.map((rules) => rules.worktreeAfterDays ?? 0));
+    const cutoff = now - days * DAY_MS;
+    // A folder's own time misses edits in subfolders; Git's files move with every commit or status.
+    const gitDir = (yield* git.execute({
+      operation: "StorageCleanup.orphanGitDir",
+      cwd: worktreePath,
+      args: ["rev-parse", "--absolute-git-dir"],
+    })).stdout.trim();
+    for (const target of [
+      worktreePath,
+      path.join(gitDir, "HEAD"),
+      path.join(gitDir, "index"),
+      path.join(gitDir, "logs", "HEAD"),
+    ]) {
+      const modified = yield* fs.stat(target).pipe(
+        Effect.map((info) => Option.getOrNull(info.mtime)?.getTime() ?? null),
+        Effect.orElseSucceed(() => null),
+      );
+      if (modified !== null && modified > cutoff) return "used recently";
+    }
+    const strict: WorktreeCleanupRules = { ...ruleSets[0]!, worktreeKeepWhen: "any-local-files" };
     const unreachable = Effect.gen(function* () {
       const refs = yield* git.execute({
         operation: "StorageCleanup.orphanHeadRefs",
@@ -572,8 +603,19 @@ const make = Effect.gen(function* () {
       });
       return refs.stdout.trim() === "" ? "has commits on no branch" : null;
     });
+    // A thread may have taken the folder since the sweep read the thread list.
+    const claimed = Effect.gen(function* () {
+      const rows = yield* sql<{ worktreePath: string }>`
+        SELECT DISTINCT json_extract(payload_json, '$.worktreePath') AS "worktreePath"
+        FROM orchestration_v2_projection_threads
+        WHERE json_extract(payload_json, '$.worktreePath') IS NOT NULL
+      `.pipe(NodeSqliteClient.readOnly);
+      const key = pathKey(worktreePath);
+      return rows.some((row) => pathKey(row.worktreePath) === key) ? "a thread uses it now" : null;
+    });
     const check = Effect.gen(function* () {
       return (
+        (yield* claimed) ??
         (yield* localChangesReason(worktreePath, strict)) ??
         (yield* unreachable) ??
         (yield* submoduleRemoval(worktreePath, strict)).reason
@@ -587,7 +629,6 @@ const make = Effect.gen(function* () {
         const final = yield* check;
         if (final !== null) return final;
         if ((yield* submoduleRemoval(worktreePath, strict)).force) return "has submodules";
-        const repository = yield* worktreeRepository(worktreePath);
         yield* removeLinkedWorktree({
           operation: "StorageCleanup.cleanupGit",
           cwd: repository,
@@ -604,12 +645,12 @@ const make = Effect.gen(function* () {
 
   const reportOrphanWorktrees = Effect.fn("StorageCleanup.reportOrphanWorktrees")(function* (
     roots: ReadonlyArray<string>,
-    projects: ReadonlyArray<{ readonly workspaceRoot: string }>,
+    projects: ReadonlyArray<{ readonly projectId: ProjectId; readonly workspaceRoot: string }>,
     entries: StorageCleanupReportEntry[],
     scratchRoot: string | null,
     trigger: StorageCleanupReport["trigger"],
-    /** Korean fork: the global rules, whose age limit also removes orphan git worktrees. */
-    rules: WorktreeCleanupRules,
+    /** Korean fork: worktree age limits also remove orphan git worktrees. */
+    serverSettings: ServerSettings,
   ) {
     const rows = yield* sql<{ worktreePath: string }>`
       SELECT DISTINCT json_extract(payload_json, '$.worktreePath') AS "worktreePath"
@@ -774,16 +815,17 @@ const make = Effect.gen(function* () {
       };
       // Korean fork: a git worktree no thread uses goes once it has sat untouched for the
       // worktree age limit with nothing local to lose. Plain folders are only reported.
+      const globalDays = resolveWorktreeCleanup(serverSettings, null).worktreeAfterDays;
       const due =
         orphan.linked &&
-        rules.worktreeAfterDays !== null &&
+        anyWorktreePolicy(serverSettings, (rules) => rules.worktreeAfterDays !== null) &&
         orphan.modifiedAt !== null &&
-        orphan.modifiedAt < now - rules.worktreeAfterDays * DAY_MS;
+        orphan.modifiedAt < now - (globalDays ?? 0) * DAY_MS;
       if (!due) {
         entries.push({ ...entry, outcome: "kept" });
         continue;
       }
-      const result = yield* removeOrphanWorktree(orphan.path, rules).pipe(
+      const result = yield* removeOrphanWorktree(orphan.path, serverSettings, projects, now).pipe(
         Effect.map((keep) =>
           keep === null
             ? { ...entry, outcome: "removed" as const, reason: "No thread used this worktree" }
@@ -1890,7 +1932,7 @@ const make = Effect.gen(function* () {
       entries,
       scratchRoot,
       trigger,
-      resolveWorktreeCleanup(serverSettings, null),
+      serverSettings,
     );
     return { waiting, kept };
   });
