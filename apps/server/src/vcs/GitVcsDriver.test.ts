@@ -2071,6 +2071,7 @@ it.effect("keeps untracked credential files out of checkpoints and in place on r
     yield* fileSystem.writeFileString(path.join(cwd, "app", "server.pem"), "pem\n");
     yield* fileSystem.writeFileString(path.join(cwd, "tracked.key"), "edited\n");
     yield* fileSystem.writeFileString(path.join(cwd, "notes.txt"), "kept\n");
+    yield* fileSystem.writeFileString(path.join(cwd, ".env.example"), "TOKEN=\n");
     const checkpointRef = CheckpointRef.make("refs/t3/checkpoints/secrets");
     yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef });
 
@@ -2079,7 +2080,11 @@ it.effect("keeps untracked credential files out of checkpoints and in place on r
       cwd,
       args: ["ls-tree", "-r", "--name-only", checkpointRef],
     });
-    assert.deepEqual(captured.stdout.trim().split("\n").toSorted(), ["notes.txt", "tracked.key"]);
+    assert.deepEqual(captured.stdout.trim().split("\n").toSorted(), [
+      ".env.example",
+      "notes.txt",
+      "tracked.key",
+    ]);
 
     yield* fileSystem.writeFileString(path.join(cwd, "tracked.key"), "later\n");
     assert.isTrue(

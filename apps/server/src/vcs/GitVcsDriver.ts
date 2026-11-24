@@ -52,6 +52,7 @@ import * as CheckpointUntrackedBlobs from "./checkpointUntrackedBlobs.ts";
 import {
   checkpointSecretCleanExcludes,
   checkpointSecretPathspecs,
+  isCheckpointSecretTemplate,
 } from "./checkpointSecretPaths.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
@@ -1550,9 +1551,9 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         });
         const secretExclusions =
           secretFiles.exitCode === 0
-            ? splitNullSeparatedGitStdoutPaths(secretFiles).map(
-                (entry) => `:(exclude,literal)${entry}`,
-              )
+            ? splitNullSeparatedGitStdoutPaths(secretFiles)
+                .filter((entry) => !isCheckpointSecretTemplate(entry))
+                .map((entry) => `:(exclude,literal)${entry}`)
             : [];
         const stageFiles = (exclusions: ReadonlyArray<string>, ignoreErrors = false) =>
           execute({
