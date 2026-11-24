@@ -201,12 +201,28 @@ function WorkspaceImagePreview(props: {
     workspaceRoot: props.workspaceRoot,
     absolutePath: props.absolutePath,
   });
-  const assetUrl = useAssetUrlState(props.environmentId, resource);
-  const revisionSuffix =
-    props.workspaceMutationId === null
-      ? ""
-      : `${assetUrl._tag === "Success" && assetUrl.url.includes("?") ? "&" : "?"}workspace-revision=${encodeURIComponent(props.workspaceMutationId)}`;
-  const imageUrl = assetUrl._tag === "Success" ? `${assetUrl.url}${revisionSuffix}` : null;
+  // Korean fork: like HTML and PDF previews, an image reloads only when its own file changes,
+  // where the server reports file revisions; older servers still follow every workspace mutation.
+  const assetUrl = useAssetUrlState(props.environmentId, resource, props.workspaceMutationId);
+  const fileRevision = assetUrl._tag === "Success" ? assetUrl.fileRevision : undefined;
+  const revision = fileRevision ?? props.workspaceMutationId;
+  // A re-minted URL differs even for the same file, so keep the one shown until the revision moves.
+  const [shown, setShown] = useState<{
+    readonly revision: string | null;
+    readonly url: string;
+  } | null>(null);
+  if (
+    assetUrl._tag === "Success" &&
+    !assetUrl.waiting &&
+    (shown === null || shown.revision !== revision)
+  ) {
+    const revisionSuffix =
+      revision === null
+        ? ""
+        : `${assetUrl.url.includes("?") ? "&" : "?"}${fileRevision !== undefined ? "file" : "workspace"}-revision=${encodeURIComponent(revision)}`;
+    setShown({ revision, url: `${assetUrl.url}${revisionSuffix}` });
+  }
+  const imageUrl = assetUrl._tag === "Success" ? (shown?.url ?? null) : null;
   const actionsSource: MediaActionSource = {
     kind: "image",
     name: props.alt,
