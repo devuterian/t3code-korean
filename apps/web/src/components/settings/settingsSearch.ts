@@ -77,6 +77,7 @@ export interface SettingsSearchItem {
   readonly secondary?: boolean;
   readonly requiresThreadAutoSettlement?: boolean;
   readonly requiresProviderPools?: boolean;
+  readonly telemetrySettingOnly?: boolean;
 }
 
 export interface SettingsSearchAvailability {
@@ -95,6 +96,7 @@ export interface SettingsSearchAvailability {
   readonly hasTextGeneratorsEnvironment?: boolean;
   readonly hasPrimaryEnvironment?: boolean;
   readonly hasSecretProvidersEnvironment?: boolean;
+  readonly hasTelemetrySetting?: boolean;
 }
 
 export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
@@ -1049,6 +1051,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("telemetry analytics usage data tracking legal opt out")],
   },
   {
+    id: "product-usage-data",
+    title: msg("Product usage data"),
+    to: "/settings/maintenance",
+    scope: "environment",
+    telemetrySettingOnly: true,
+    searchTerms: ["telemetry analytics usage data tracking opt out disable posthog traces"],
+  },
+  {
     id: "telemetry-export",
     title: msg("OpenTelemetry export"),
     to: "/settings/diagnostics",
@@ -1755,7 +1765,8 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
-      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),
+      (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true) &&
+      (!item.telemetrySettingOnly || availability.hasTelemetrySetting === true),
   );
 }
 

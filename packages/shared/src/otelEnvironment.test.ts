@@ -387,20 +387,44 @@ describe("OtelEnvironment", () => {
 });
 
 describe("isRelayTracingEnabled", () => {
-  it("defaults on and respects the T3CODE SDK override of the standard kill switch", () => {
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}));
-    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
+  it("defaults off and respects the T3CODE SDK override of the standard kill switch", () => {
+    // Korean fork: relay tracing is off unless the setting or the variable turns it on.
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
+    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({}, true));
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }, true));
     assert.isTrue(
-      OtelEnvironment.isRelayTracingEnabled({
-        OTEL_SDK_DISABLED: "true",
-        T3CODE_OTEL_SDK_DISABLED: "false",
-      }),
+      OtelEnvironment.isRelayTracingEnabled(
+        {
+          OTEL_SDK_DISABLED: "true",
+          T3CODE_OTEL_SDK_DISABLED: "false",
+        },
+        true,
+      ),
     );
     assert.isFalse(
-      OtelEnvironment.isRelayTracingEnabled({
-        OTEL_SDK_DISABLED: "false",
-        T3CODE_OTEL_SDK_DISABLED: "true",
-      }),
+      OtelEnvironment.isRelayTracingEnabled(
+        {
+          OTEL_SDK_DISABLED: "false",
+          T3CODE_OTEL_SDK_DISABLED: "true",
+        },
+        true,
+      ),
+    );
+  });
+
+  it("follows the telemetry setting unless T3CODE_TELEMETRY_ENABLED is set", () => {
+    assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}, false));
+    assert.isTrue(
+      OtelEnvironment.isRelayTracingEnabled({ T3CODE_TELEMETRY_ENABLED: "true" }, false),
+    );
+    assert.isFalse(
+      OtelEnvironment.isRelayTracingEnabled({ T3CODE_TELEMETRY_ENABLED: "false" }, true),
+    );
+    assert.isFalse(
+      OtelEnvironment.isRelayTracingEnabled(
+        { T3CODE_TELEMETRY_ENABLED: "true", OTEL_SDK_DISABLED: "true" },
+        true,
+      ),
     );
   });
 

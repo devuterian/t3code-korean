@@ -103,6 +103,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     otlpMetricsExport: DEFAULT_SIGNAL_EXPORT,
     otlpLogsExport: DEFAULT_SIGNAL_EXPORT,
     otelEnvironment: OtelEnvironment.none,
+    telemetryEnabledInSettings: false,
     devAllowedOrigins: [],
   } as const;
 
@@ -565,6 +566,24 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
         tailscaleServeEnabled: false,
         tailscaleServePort: 443,
       });
+    }),
+  );
+
+  it.effect("reads a T3CODE_TELEMETRY_ENABLED that is not a boolean as off", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-config-telemetry-" });
+      const resolved = yield* resolveServerConfig(minimalDesktopFlags(baseDir), Option.none()).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { T3CODE_TELEMETRY_ENABLED: "maybe" } }),
+            ),
+            NetService.layer,
+          ),
+        ),
+      );
+      expect(resolved.telemetryEnabledByEnvironment).toBe(false);
     }),
   );
 

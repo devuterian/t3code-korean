@@ -901,10 +901,11 @@ const make = Effect.gen(function* () {
       }
       if (decoded._tag === "Failure" || legacySettings._tag === "Failure") {
         const failure = decoded._tag === "Failure" ? decoded : legacySettings;
-        // The file may hold an opt-out we can no longer read; never resume threads on a guess.
+        // The file may hold an opt-out we can no longer read; never resume threads or send telemetry on a guess.
         settings = {
           ...managed.defaults,
           continueThreadsAfterServerUpdate: false,
+          telemetryEnabled: false,
           usageHistoryRetentionDays: "unlimited",
         };
         if (failure._tag === "Failure") {

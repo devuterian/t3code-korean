@@ -86,8 +86,10 @@ const buildTimeRelayClientTracing = {
 export function resolveRelayClientTracingConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   fallback = buildTimeRelayClientTracing,
+  // Korean fork: telemetry is off unless the user turns it on.
+  telemetrySetting = false,
 ) {
-  if (!isRelayTracingEnabled(env)) {
+  if (!isRelayTracingEnabled(env, telemetrySetting)) {
     return null;
   }
 

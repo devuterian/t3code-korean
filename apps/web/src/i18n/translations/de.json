@@ -10344,6 +10344,8 @@
   "b5c1ee7965c5561d": "Wach halten, während Agenten arbeiten auf Standard zurücksetzen",
   "8f0f33564b6f67d3": "Prozesse, Ressourcennutzung und Logs in dieser Umgebung untersuchen.",
   "414e240899c5f148": "Prozesse, Ressourcennutzung und Logs jeweils einer Umgebung untersuchen.",
+  "ae9c7a93fcb176ab": "Send anonymous usage events and T3 Connect connection traces from this environment. They never include prompts, responses, or file contents. Connection traces stop after a restart.",
+  "1da24c3ffce24703": "Product usage data",
   "6ebd73c7bfb58bb7": "App",
   "6939d310de8dfe5b": "Organisation",
   "c424bee294b9f778": "Diese Umgebung wird von {organization} verwaltet. Einige Einstellungen und Funktionen folgen deren Richtlinie.",
