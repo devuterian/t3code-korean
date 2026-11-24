@@ -527,7 +527,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
     // Korean fork: a reader scrolled up keeps their place; the pill jumps to the new turn.
-    if (!jumpToNewTurnOnSend && !isTimelineAtLogicalEnd()) {
+    if (!jumpToNewTurnOnSend && readFollow().mode !== "following" && !isTimelineAtLogicalEnd()) {
       setShowScrollToBottom(true);
       return;
     }
