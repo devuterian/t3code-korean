@@ -2229,6 +2229,43 @@ describe("orphan worktree reports", () => {
     ),
   );
 
+  // Korean fork: orphan git worktrees past the age limit go when nothing local would be lost.
+  it.live(
+    "removes a clean orphan worktree past the age limit and keeps one with work to lose",
+    () =>
+      runCleanupTest(
+        Effect.gen(function* () {
+          const fixture = yield* cleanupFixture();
+          fixture.setThreads([]);
+          const clean = `${fixture.config.worktreesDir}/repository/clean`;
+          const detached = `${fixture.config.worktreesDir}/repository/detached`;
+          yield* fixture.command(fixture.repo, ["worktree", "add", "-b", "clean", clean]);
+          yield* fixture.command(fixture.repo, ["worktree", "add", "--detach", detached]);
+          yield* fixture.fs.writeFileString(`${detached}/tracked.txt`, "detached work\n");
+          yield* fixture.command(detached, ["commit", "-am", "detached work"]);
+          yield* fixture.fs.utimes(clean, 1, 1);
+          yield* fixture.fs.utimes(detached, 1, 1);
+
+          const report = yield* fixture.service.runNow;
+
+          expect(report.entries).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ path: clean, outcome: "removed" }),
+              expect.objectContaining({ path: detached, outcome: "kept" }),
+            ]),
+          );
+          expect(yield* fixture.fs.exists(clean)).toBe(false);
+          expect(yield* fixture.fs.readFileString(`${detached}/tracked.txt`)).toBe(
+            "detached work\n",
+          );
+          // The branch, and so its commits, outlive the checkout.
+          expect(
+            (yield* fixture.command(fixture.repo, ["branch", "--list", "clean"])).stdout.trim(),
+          ).toBe("clean");
+        }),
+      ),
+  );
+
   it.live.each(["nested", "direct", "annexed"] as const)(
     "reports a linked orphan's size without removing its files (%s)",
     (location) =>
@@ -2468,9 +2505,12 @@ describe("orphan worktree reports", () => {
             worktree,
           ]);
         }
-        for (const folder of [...worktrees, `${deep}/a`, deep, replay]) {
+        for (const folder of [`${deep}/a`, deep, replay]) {
           yield* fixture.fs.utimes(folder, 1, 1);
         }
+        // Korean fork: past the grace period but inside the age limit, so they are reported, not removed.
+        const hoursAgo = (yield* Clock.currentTimeMillis) / 1000 - 2 * 60 * 60;
+        for (const worktree of worktrees) yield* fixture.fs.utimes(worktree, hoursAgo, hoursAgo);
         const report = yield* fixture.service.runNow;
         expect(
           report.entries
