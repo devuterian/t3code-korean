@@ -1868,6 +1868,8 @@ it.effect.each(["committed", "unborn"] as const)(
         ...(head === "committed" ? ["log"] : []),
         "config",
         ...(head === "committed" ? ["read-tree", "ls-files"] : []),
+        // Korean fork: lists untracked credential files to leave out.
+        "ls-files",
         "add",
         "write-tree",
         "commit-tree",
@@ -1926,6 +1928,8 @@ it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
         "config",
         "rev-parse",
         "read-tree",
+        "ls-files",
+        // Korean fork: lists untracked credential files to leave out.
         "ls-files",
         "add",
         "write-tree",
@@ -2046,6 +2050,47 @@ it.effect("restores empty checkpoints without changing paths outside the workspa
         );
       }
     }
+  }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
+);
+
+// Korean fork: credential-shaped untracked files never enter a checkpoint and survive a restore.
+it.effect("keeps untracked credential files out of checkpoints and in place on restore", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const driver = yield* GitVcsDriver.makeVcsDriverShape();
+    const cwd = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-secret-checkpoint-" });
+    yield* runGit(cwd, ["init"]);
+    yield* runGit(cwd, ["config", "user.email", "test@test.com"]);
+    yield* runGit(cwd, ["config", "user.name", "Test"]);
+    yield* fileSystem.writeFileString(path.join(cwd, "tracked.key"), "tracked\n");
+    yield* runGit(cwd, ["add", "tracked.key"]);
+    yield* runGit(cwd, ["commit", "-m", "init"]);
+    yield* fileSystem.makeDirectory(path.join(cwd, "app"), { recursive: true });
+    yield* fileSystem.writeFileString(path.join(cwd, ".env"), "TOKEN=secret\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "app", "server.pem"), "pem\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "tracked.key"), "edited\n");
+    yield* fileSystem.writeFileString(path.join(cwd, "notes.txt"), "kept\n");
+    const checkpointRef = CheckpointRef.make("refs/t3/checkpoints/secrets");
+    yield* driver.checkpoints.captureCheckpoint({ cwd, checkpointRef });
+
+    const captured = yield* driver.execute({
+      operation: "test",
+      cwd,
+      args: ["ls-tree", "-r", "--name-only", checkpointRef],
+    });
+    assert.deepEqual(captured.stdout.trim().split("\n").toSorted(), ["notes.txt", "tracked.key"]);
+
+    yield* fileSystem.writeFileString(path.join(cwd, "tracked.key"), "later\n");
+    assert.isTrue(
+      yield* driver.checkpoints.restoreCheckpoint({ cwd, checkpointRef, fallbackToHead: false }),
+    );
+    assert.strictEqual(yield* fileSystem.readFileString(path.join(cwd, ".env")), "TOKEN=secret\n");
+    assert.strictEqual(
+      yield* fileSystem.readFileString(path.join(cwd, "app", "server.pem")),
+      "pem\n",
+    );
+    assert.strictEqual(yield* fileSystem.readFileString(path.join(cwd, "tracked.key")), "edited\n");
   }).pipe(Effect.scoped, Effect.provide(layerGitContract)),
 );
 

@@ -49,6 +49,10 @@ import {
 } from "./GitVcsDriverCore.ts";
 import * as CheckoutCloner from "./CheckoutCloner.ts";
 import * as CheckpointUntrackedBlobs from "./checkpointUntrackedBlobs.ts";
+import {
+  checkpointSecretCleanExcludes,
+  checkpointSecretPathspecs,
+} from "./checkpointSecretPaths.ts";
 import * as VcsDriver from "./VcsDriver.ts";
 import * as VcsProcess from "./VcsProcess.ts";
 
@@ -1526,6 +1530,30 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
             ? CheckpointUntrackedBlobs.NOTHING
             : yield* untrackedBlobs.reuse({ ...untracked, indexConfig });
 
+        // Korean fork: untracked credential-shaped files stay out of the checkpoint.
+        const secretFiles = yield* execute({
+          operation,
+          cwd: input.cwd,
+          args: [
+            ...longPaths,
+            "ls-files",
+            // `-o` rather than `--others`, so this stays apart from the nested repository scan.
+            "-o",
+            "--exclude-standard",
+            "-z",
+            "--",
+            ...checkpointSecretPathspecs,
+          ],
+          maxOutputBytes: WORKSPACE_FILES_MAX_OUTPUT_BYTES,
+          // A missing or broken user index cannot say what is tracked; capture as upstream does.
+          allowNonZeroExit: true,
+        });
+        const secretExclusions =
+          secretFiles.exitCode === 0
+            ? splitNullSeparatedGitStdoutPaths(secretFiles).map(
+                (entry) => `:(exclude,literal)${entry}`,
+              )
+            : [];
         const stageFiles = (exclusions: ReadonlyArray<string>, ignoreErrors = false) =>
           execute({
             operation,
@@ -1546,6 +1574,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               "--",
               ".",
               ...exclusionPathspecs,
+              ...secretExclusions,
               ...exclusions,
             ],
             env: commitEnv,
@@ -2152,7 +2181,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
       const clean = execute({
         operation,
         cwd: input.cwd,
-        args: [...longPaths, "clean", "-fd", "--", ...scope],
+        args: [...longPaths, "clean", "-fd", ...checkpointSecretCleanExcludes, "--", ...scope],
         env: { LC_ALL: "C" },
         allowNonZeroExit: true,
         onSpawn,
@@ -2172,7 +2201,7 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
         const remaining = yield* execute({
           operation,
           cwd: input.cwd,
-          args: [...longPaths, "clean", "-dn", "--", ...scope],
+          args: [...longPaths, "clean", "-dn", ...checkpointSecretCleanExcludes, "--", ...scope],
           env: { LC_ALL: "C" },
         });
         if (/^Would remove /m.test(remaining.stdout)) {
