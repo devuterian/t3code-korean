@@ -367,6 +367,8 @@ export interface TelemetrySettingLock {
   readonly reason: string;
   /** Set when an administrator's policy, not the environment variable, decides. */
   readonly managed: boolean;
+  /** The environment whose variable decides; the UI words the reason from it. */
+  readonly environmentLabel?: string;
 }
 
 /**
@@ -390,6 +392,7 @@ export function telemetrySettingLocks(
             value,
             reason: `Set by T3CODE_TELEMETRY_ENABLED=${value} on ${environment.label}.`,
             managed: false,
+            environmentLabel: environment.label,
           },
         ];
   });

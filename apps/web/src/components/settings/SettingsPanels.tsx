@@ -2912,7 +2912,20 @@ function ScopedProductUsageDataRow() {
         "Send anonymous usage events and T3 Connect connection traces from this environment. They never include prompts, responses, or file contents. Connection traces stop after a restart.",
       )}
       status={
-        locks.length > 0 ? [...new Set(locks.map(({ reason }) => reason))].join(" ") : undefined
+        locks.length > 0
+          ? [
+              ...new Set(
+                locks.map((lock) =>
+                  lock.environmentLabel === undefined
+                    ? lock.reason
+                    : gt("Set by T3CODE_TELEMETRY_ENABLED={value} on {environment}.", {
+                        value: String(lock.value),
+                        environment: lock.environmentLabel,
+                      }),
+                ),
+              ),
+            ].join(" ")
+          : undefined
       }
       managed={lockedEverywhere ? locks.find((lock) => lock.managed)?.reason : undefined}
       control={

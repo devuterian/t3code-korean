@@ -203,7 +203,12 @@ describe("telemetry setting locks", () => {
         { label: "Laptop", serverConfig: { observability: observability(false) } },
       ]),
     ).toEqual([
-      { value: false, reason: "Set by T3CODE_TELEMETRY_ENABLED=false on Laptop.", managed: false },
+      {
+        value: false,
+        reason: "Set by T3CODE_TELEMETRY_ENABLED=false on Laptop.",
+        managed: false,
+        environmentLabel: "Laptop",
+      },
     ]);
   });
 
