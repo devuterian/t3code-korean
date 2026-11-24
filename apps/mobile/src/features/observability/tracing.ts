@@ -22,7 +22,13 @@ const RELEASE_CHANNEL_BY_VARIANT: Readonly<Record<string, ReleaseChannel | undef
   production: "stable",
 };
 
+// Korean fork: the app never sends relay connection traces to Axiom; upstream has no switch for them.
+const SEND_RELAY_TRACES = false;
+
 export function resolveTracingConfig(): TracingConfig | null {
+  if (!SEND_RELAY_TRACES) {
+    return null;
+  }
   const config = resolveCloudPublicConfig();
   if (!hasTracingPublicConfig(config)) {
     return null;
