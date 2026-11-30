@@ -92,7 +92,7 @@ thread 스레드, project 프로젝트, worktree 워크트리, environment 환�
 provider 프로바이더, agent 에이전트, subagent 서브에이전트, diff 변경 사항,
 pull request 풀 리퀘스트, archive 보관, settle 정리, snooze 미루기,
 composer 입력창, side chat 사이드 채팅. Check with
-`git grep -nE "(합니다|습니다|십시오|하시겠|해 주세요)" -- apps/web/src/i18n apps/mobile/src/i18n apps/desktop/src/i18n`
+`git grep -nE "(합니다|입니다|됩니다|습니다|ㅂ니다|십시오|하시겠|해 주세요|주십시오|습니까|십니까)" -- apps/web/src/i18n apps/mobile/src/i18n apps/desktop/src/i18n`
 (must print nothing).
 
 ## 5. Commit
