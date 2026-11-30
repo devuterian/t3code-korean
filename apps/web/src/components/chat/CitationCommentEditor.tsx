@@ -4,9 +4,11 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
+  type Ref,
   type RefObject,
 } from "react";
 
@@ -17,6 +19,12 @@ import { textDirection } from "~/textDirection";
 import { ComposerContextActionsContext } from "../composerContextActions";
 import { Button } from "../ui/button";
 import { usePrimaryEnvironmentId } from "~/state/environments";
+
+/** Lets the popover finish a running dictation, instead of discarding it, when it is dismissed. */
+export type AssistantCitationCommentDictation = {
+  /** False when nothing is being dictated; otherwise `settle` gets the comment once it is transcribed. */
+  finish: (settle: (comment: string) => void) => boolean;
+};
 
 type CitationCommentEditorProps = {
   initialComment?: string;
@@ -37,6 +45,7 @@ type CitationCommentEditorProps = {
   onCancel: () => void;
   onDraftChange?: (comment: string) => void;
   onVoiceSetupOpenChange?: (open: boolean) => void;
+  dictationRef?: Ref<AssistantCitationCommentDictation>;
 };
 
 type CitationCommentFieldsProps = Omit<CitationCommentEditorProps, "speechEnvironmentId"> & {
@@ -67,6 +76,7 @@ function CitationCommentFields({
   onCancel,
   onDraftChange,
   onVoiceSetupOpenChange,
+  dictationRef,
 }: CitationCommentFieldsProps) {
   const gt = useGT();
   const [comment, setComment] = useState(commentInput?.text ?? initialComment);
@@ -99,6 +109,13 @@ function CitationCommentFields({
     onVoiceSetupOpenChange?.(setupOpen);
     return () => onVoiceSetupOpenChange?.(false);
   }, [onVoiceSetupOpenChange, setupOpen]);
+  useImperativeHandle(dictationRef, () => ({
+    finish: (settle) => {
+      if (!speech.blocksSubmission || speech.preparing) return false;
+      speech.submitAfterDictation(settle);
+      return true;
+    },
+  }));
   const commentTooLong = comment.length > ASSISTANT_CITATION_MAX_COMMENT_LENGTH;
   const submit = () => {
     speech.submitAfterDictation((text) => {

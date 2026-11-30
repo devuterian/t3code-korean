@@ -1,11 +1,12 @@
 import { useGT } from "gt-react";
 import {
+  createContext,
+  type ReactNode,
+  type Ref,
   useImperativeHandle,
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
-  type Ref,
 } from "react";
 import { flushSync } from "react-dom";
 
@@ -14,6 +15,7 @@ import {
   windowControlsOverlayHeight,
 } from "../../lib/windowControlsOverlay";
 
+import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
 
 const MAX_ZOOM = 8;
@@ -42,14 +44,17 @@ function subscribeViewerSize(onChange: () => void) {
   };
 }
 
+/** The shown image's natural size, for an overlay drawn in its pixel space. */
+export const ZoomableImageNaturalSize = createContext({ width: 0, height: 0 });
+
 export interface ZoomableImageHandle {
   pan: (key: string) => boolean;
 }
 
 /**
  * Zooms around the pointer and keeps the whole image accessible by dragging or scrolling.
- * While `selecting`, pointers belong to `overlay`, which covers the image and scales with it;
- * scrolling and keys still zoom.
+ * While `selecting`, pointers belong to `selectionOverlay`, which covers the image and scales with
+ * it; scrolling and keys still zoom.
  */
 export function ZoomableImage({
   src,
@@ -57,6 +62,7 @@ export function ZoomableImage({
   mimeType,
   onError,
   selecting = false,
+  selectionOverlay,
   overlay,
   ref,
 }: {
@@ -64,7 +70,11 @@ export function ZoomableImage({
   name: string;
   mimeType?: string | undefined;
   onError: () => void;
+  /** Pointers belong to `selectionOverlay`; scrolling and keys still zoom. */
   selecting?: boolean;
+  /** Selection layer over the image, scaled with it. Zoom stays on. */
+  selectionOverlay?: ReactNode;
+  /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
   ref?: Ref<ZoomableImageHandle>;
 }) {
@@ -72,7 +82,8 @@ export function ZoomableImage({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
   const viewerSize = useSyncExternalStore(subscribeViewerSize, getViewerSize);
-  const [zoom, setZoom] = useState(1);
+  const [zoomState, setZoom] = useState(1);
+  const zoom = overlay ? 1 : zoomState;
   // A resized viewer refits the image.
   const [zoomViewerSize, setZoomViewerSize] = useState(viewerSize);
   if (zoomViewerSize !== viewerSize) {
@@ -135,7 +146,7 @@ export function ZoomableImage({
   const changeZoom = (next: number, point?: { x: number; y: number }) => {
     const viewport = viewportRef.current;
     const clamped = Math.min(MAX_ZOOM, Math.max(1, next));
-    if (!viewport || zoom === clamped) return;
+    if (!viewport || overlay || zoom === clamped) return;
     const bounds = viewport.getBoundingClientRect();
     const x = point ? point.x - bounds.left : viewport.clientWidth / 2;
     const y = point ? point.y - bounds.top : viewport.clientHeight / 2;
@@ -173,7 +184,7 @@ export function ZoomableImage({
   };
 
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", overlay && "relative")}>
       <div
         ref={attachViewport}
         role="region"
@@ -279,12 +290,15 @@ export function ZoomableImage({
             }}
             onError={onError}
           />
-          {naturalSize.width ? overlay : null}
+          {naturalSize.width ? selectionOverlay : null}
         </div>
       </div>
       <span className="sr-only" aria-live="polite">
         {gt("{percent}% zoom", { percent: Math.round(zoom * 100) })}
       </span>
+      {overlay && naturalSize.width ? (
+        <ZoomableImageNaturalSize value={naturalSize}>{overlay}</ZoomableImageNaturalSize>
+      ) : null}
     </div>
   );
 }

@@ -55,10 +55,11 @@ function isCitableImageMimeType(mimeType: string): boolean {
   return type.startsWith("image/") && type !== "image/svg+xml";
 }
 
-/** `onLeavePreview` closes the preview that hosts the menu before an action opens another view. */
+/** `onOpenFile` closes the preview that hosts the menu before an action opens another view. */
 export function useMediaActions(
   source: MediaActionsSource | undefined,
-  onLeavePreview?: () => void,
+  onOpenFile?: () => void,
+  options?: { readonly getSaveImageSignal: () => AbortSignal },
 ) {
   const navigation = useNavigation();
   const gt = useGT();
@@ -81,7 +82,7 @@ export function useMediaActions(
   );
   const controller = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<"share" | "save-image" | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aborts the in-flight media task when the component unmounts
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels page-owned work and stops updating busy state on unmount
   useEffect(() => () => controller.current?.abort(), []);
 
   const run = (
@@ -92,9 +93,10 @@ export function useMediaActions(
     const request = new AbortController();
     controller.current = request;
     setBusy(kind);
-    return task(source, request.signal)
+    const signal = kind === "save-image" && options ? options.getSaveImageSignal() : request.signal;
+    return task(source, signal)
       .catch((error: unknown) => {
-        if (!request.signal.aborted) {
+        if (!signal.aborted) {
           Dialog.alert(
             kind === "share" ? m(msg("Could not share file")) : m(msg("Could not save image")),
             errorDisplayMessage(error, m) ?? m(msg("Try again.")),
@@ -176,7 +178,7 @@ export function useMediaActions(
                   id: "cite-region" as const,
                   title: gt("Cite region"),
                   run: () => {
-                    onLeavePreview?.();
+                    onOpenFile?.();
                     citeImage(source);
                   },
                 },
@@ -218,7 +220,7 @@ export function useMediaActions(
                   disabled: !canReadMedia,
                   run: () => {
                     if (!canReadHostMedia(hostEnvironmentId)) return;
-                    onLeavePreview?.();
+                    onOpenFile?.();
                     navigation.navigate("ThreadFile", {
                       environmentId: String(source.environmentId),
                       threadId: String(threadId),

@@ -1,13 +1,14 @@
 import { memo, useEffect, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import {
-  ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ImageIcon,
+  PencilIcon,
   SquareDashedMousePointerIcon,
   TextIcon,
+  XIcon,
 } from "lucide-react";
 import {
   formatImagePoint,
@@ -37,10 +38,14 @@ import {
   SnapShotContentsButton,
   snapShotAccessibilityDetails,
 } from "./SnapShotAttachmentDetails";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { CitationCommentEditor } from "./CitationCommentEditor";
 import { ImageRegionCiteLayer } from "./ImageRegionCiteLayer";
 import { ZoomableImage, type ZoomableImageHandle } from "./ZoomableImage";
+import {
+  type EditedImage,
+  ImageAnnotationOverlay,
+  type ImageAnnotationStatus,
+} from "./ImageAnnotationOverlay";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -49,6 +54,7 @@ import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerThreadOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
@@ -110,6 +116,15 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
   const zoomableImageRef = useRef<ZoomableImageHandle>(null);
+  // Drawing happens in place over the current image, so the preview around it never moves.
+  const [editing, setEditing] = useState(false);
+  const [editStatus, setEditStatus] = useState<ImageAnnotationStatus>({
+    dirty: false,
+    saving: false,
+  });
+  // A saved edit replaces the draft's bytes; show them here without reopening the preview.
+  const [editedImages, setEditedImages] = useState<Readonly<Record<number, EditedImage>>>({});
+  const editButtonRef = useRef<HTMLButtonElement>(null);
   const [returnFocus] = useState(() => {
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return { target, focusVisible: target?.matches(":focus-visible") ?? false };
@@ -123,10 +138,32 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
   };
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // Only a press that starts and ends on the empty area closes; a drag across it does not.
+  const emptyAreaPressRef = useRef(false);
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
-  const item = preview.images[index];
+  const previewItem = preview.images[index];
+  const editedImage = editedImages[index];
+  const item =
+    previewItem && editedImage
+      ? {
+          ...previewItem,
+          src: editedImage.src,
+          name: editedImage.file.name,
+          mimeType: editedImage.file.type,
+          ...(previewItem.edit
+            ? {
+                edit: {
+                  ...previewItem.edit,
+                  file: editedImage.file,
+                  name: editedImage.file.name,
+                  mimeType: editedImage.file.type,
+                },
+              }
+            : {}),
+        }
+      : previewItem;
   const source: MediaActionSource = item?.actionsSource ?? {
     kind: item?.type === "video" ? "video" : "image",
     name: item?.name ?? gt("Media"),
@@ -146,6 +183,15 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const accessibilityDetails = item?.source ? snapShotAccessibilityDetails(item.source) : undefined;
   const showingAccessibilityDetails =
     Boolean(accessibilityDetails) && accessibilityDetailsSrc === item?.src;
+
+  const exitEdit = () => {
+    setEditing(false);
+    setEditStatus({ dirty: false, saving: false });
+    editButtonRef.current?.focus({ preventScroll: true });
+  };
+  const cancelEdit = () => {
+    if (!editStatus.saving) exitEdit();
+  };
 
   // Citing sends a crop of the image to the composer, so it needs a composer and loaded pixels.
   const composerRef = useComposerHandleContext();
@@ -175,7 +221,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           ? item.src
           : null;
   const citeAvailable = isVideo ? composerRef !== null : citableSrc !== null;
-  const selecting = citeMode && citableSrc !== null;
+  const selecting = citeMode && citableSrc !== null && !editing;
   const stopCiting = () => {
     setCiteMode(false);
     setFrame(null);
@@ -282,6 +328,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   };
 
   const navigateImage = (direction: -1 | 1) => {
+    if (editing) {
+      if (editStatus.dirty) return;
+      exitEdit();
+    }
     frameCaptureRef.current += 1;
     setImageOffset((current) => current + direction);
     setPendingRegion(null);
@@ -302,6 +352,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       return;
     if (
       citeAvailable &&
+      !editing &&
       event.key.toLowerCase() === "c" &&
       !event.metaKey &&
       !event.ctrlKey &&
@@ -313,7 +364,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       toggleCiteMode();
       return;
     }
-    if (zoomableImageRef.current?.pan(event.key)) {
+    if (!editing && zoomableImageRef.current?.pan(event.key)) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -334,7 +385,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window Escape listener held while the dialog is open.
   useEffect(() => {
     const onEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing || isContextMenuOpen()) return;
+      // While drawing, the dialog's own close handler cancels the drawing.
+      if (editing || event.key !== "Escape" || event.isComposing || isContextMenuOpen()) return;
       event.preventDefault();
       event.stopPropagation();
       // Each Escape backs out one step: the pending region, then region selection (and a video's
@@ -350,8 +402,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     };
     window.addEventListener("keydown", onEscape, { capture: true });
     return () => window.removeEventListener("keydown", onEscape, { capture: true });
-  }, [close, pendingRegion, selecting]);
+  }, [close, editing, pendingRegion, selecting]);
   if (!item) return null;
+  const editTarget = editing && !isVideo ? item.edit : undefined;
   const citeOverlay =
     selecting && citableSrc !== null ? (
       <ImageRegionCiteLayer
@@ -381,6 +434,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           eventDetails.cancel();
           return;
         }
+        // While drawing, Escape cancels the drawing and nothing else closes the preview.
+        if (editing) {
+          eventDetails.cancel();
+          if (eventDetails.reason === "escape-key") cancelEdit();
+          return;
+        }
         close();
       }}
     >
@@ -395,8 +454,17 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
+        onPointerDown={(event) => {
+          emptyAreaPressRef.current = event.target === event.currentTarget;
+        }}
+        // A press released on the image still clicks the popup, their common ancestor.
+        onPointerUp={(event) => {
+          if (event.target !== event.currentTarget) emptyAreaPressRef.current = false;
+        }}
         onClick={(event) => {
-          if (event.target === event.currentTarget) close();
+          if (emptyAreaPressRef.current && event.target === event.currentTarget && !editing)
+            close();
+          emptyAreaPressRef.current = false;
         }}
       >
         <DialogTitle className="sr-only">
@@ -405,14 +473,19 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         <Button
           type="button"
           ref={closeButtonRef}
-          size="sm"
+          size="icon"
           variant="media-close"
-          className="absolute left-0 top-0 z-20 max-[8rem]:left-1/2 max-[8rem]:-translate-x-1/2"
-          onClick={close}
-          aria-label={isVideo ? gt("Back, close video preview") : gt("Back, close image preview")}
+          className="absolute end-0 top-0 z-20 max-[8rem]:end-auto max-[8rem]:left-1/2 max-[8rem]:-translate-x-1/2"
+          onClick={editing ? cancelEdit : close}
+          aria-label={
+            editing
+              ? gt("Cancel drawing")
+              : isVideo
+                ? gt("Close video preview")
+                : gt("Close image preview")
+          }
         >
-          <ArrowLeftIcon aria-hidden="true" />
-          <T>Back</T>
+          <XIcon aria-hidden="true" />
         </Button>
         {preview.images.length > 1 && (
           <Button
@@ -421,6 +494,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             variant="media-navigation"
             className="left-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
             aria-label={gt("Previous media")}
+            disabled={editing && editStatus.dirty}
             onClick={() => navigateImage(-1)}
           >
             <ChevronLeftIcon className="size-5" />
@@ -474,7 +548,20 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 mimeType={itemMimeType(item)}
                 onError={() => setFailedImageSrc(item.src)}
                 selecting={selecting}
-                overlay={citeOverlay}
+                selectionOverlay={citeOverlay}
+                overlay={
+                  editTarget ? (
+                    <ImageAnnotationOverlay
+                      target={editTarget}
+                      onStatusChange={setEditStatus}
+                      onSaved={(edited) => {
+                        setEditedImages((current) => ({ ...current, [index]: edited }));
+                        exitEdit();
+                      }}
+                      onExit={exitEdit}
+                    />
+                  ) : undefined
+                }
               />
             )}
             <Popover
@@ -528,61 +615,83 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
               </span>
               {accessibilityDetails && item.source ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        aria-label={contentsLabel}
-                        aria-pressed={showingAccessibilityDetails}
-                        onClick={() =>
-                          setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
-                        }
-                        size="icon-micro"
-                        variant="overlay"
-                      />
-                    }
-                  >
-                    {showingAccessibilityDetails ? (
-                      <ImageIcon className="size-3" aria-hidden="true" />
-                    ) : (
-                      <TextIcon className="size-3" aria-hidden="true" />
-                    )}
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">{contentsLabel}</TooltipPopup>
-                </Tooltip>
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      aria-label={contentsLabel}
+                      aria-pressed={showingAccessibilityDetails}
+                      disabled={editing}
+                      onClick={() =>
+                        setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
+                      }
+                      size="icon-micro"
+                      variant="overlay"
+                    />
+                  }
+                  label={contentsLabel}
+                >
+                  {showingAccessibilityDetails ? (
+                    <ImageIcon className="size-3" aria-hidden="true" />
+                  ) : (
+                    <TextIcon className="size-3" aria-hidden="true" />
+                  )}
+                </SharedTooltipTrigger>
               ) : item.source ? (
                 <SnapShotContentsButton source={item.source} side="top" />
               ) : null}
               {citeAvailable ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        aria-pressed={selecting}
-                        aria-keyshortcuts="C"
-                        data-pressed={selecting ? "" : undefined}
-                        disabled={capturingFrame}
-                        onClick={toggleCiteMode}
-                        size="micro"
-                        variant="overlay"
-                      />
-                    }
-                  >
-                    <SquareDashedMousePointerIcon aria-hidden="true" />
-                    {capturingFrame
-                      ? gt("Capturing…")
-                      : gt("Cite", { $context: "verb, button that quotes the selected region" })}
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">
-                    {selecting
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      aria-pressed={selecting}
+                      aria-keyshortcuts="C"
+                      data-pressed={selecting ? "" : undefined}
+                      disabled={capturingFrame || editing}
+                      onClick={toggleCiteMode}
+                      size="micro"
+                      variant="overlay"
+                    />
+                  }
+                  label={
+                    selecting
                       ? isVideo
                         ? gt("Back to the video (C)")
                         : gt("Stop selecting (C)")
                       : isVideo
                         ? gt("Pause and cite a region of this frame (C)")
-                        : gt("Drag a region or click a point to cite (C)")}
-                  </TooltipPopup>
-                </Tooltip>
+                        : gt("Drag a region or click a point to cite (C)")
+                  }
+                >
+                  <SquareDashedMousePointerIcon aria-hidden="true" />
+                  {capturingFrame
+                    ? gt("Capturing…")
+                    : gt("Cite", { $context: "verb, button that quotes the selected region" })}
+                </SharedTooltipTrigger>
+              ) : null}
+              {item.edit && !isVideo ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      ref={editButtonRef}
+                      aria-label={gt("Draw on image")}
+                      aria-pressed={editing}
+                      disabled={showingAccessibilityDetails || editStatus.saving}
+                      onClick={() => {
+                        if (editing) {
+                          cancelEdit();
+                        } else {
+                          stopCiting();
+                          setEditing(true);
+                        }
+                      }}
+                      size="icon-micro"
+                      variant={editing ? "default" : "overlay"}
+                    />
+                  }
+                  label={gt("Draw on image")}
+                >
+                  <PencilIcon className="size-3" aria-hidden="true" />
+                </SharedTooltipTrigger>
               ) : null}
               {item.onCopySnapshot && (
                 <div className="-my-1.5">
@@ -599,6 +708,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             variant="media-navigation"
             className="right-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
             aria-label={gt("Next media")}
+            disabled={editing && editStatus.dirty}
             onClick={() => navigateImage(1)}
           >
             <ChevronRightIcon className="size-5" />
