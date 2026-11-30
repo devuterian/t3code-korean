@@ -63,6 +63,31 @@ export function resolveThreadActivityTimestamp(
   return toSortableTimestamp(thread.updatedAt) === null ? null : thread.updatedAt;
 }
 
+/** Newest activity first, as a search result list reads. Ties keep the given order. */
+export function sortThreadsByRecentActivity<
+  T extends {
+    readonly createdAt: string;
+    readonly updatedAt: string;
+    readonly latestUserMessageAt?: string | null | undefined;
+    readonly latestRun?: EnvironmentThreadShell["latestRun"] | undefined;
+  },
+>(threads: readonly T[]): T[] {
+  return threads
+    .map((thread) => ({
+      thread,
+      activityMs:
+        toSortableTimestamp(
+          resolveThreadActivityTimestamp({
+            latestUserMessageAt: thread.latestUserMessageAt ?? null,
+            latestRun: thread.latestRun ?? null,
+            updatedAt: thread.updatedAt,
+          }) ?? thread.createdAt,
+        ) ?? 0,
+    }))
+    .sort((left, right) => right.activityMs - left.activityMs)
+    .map(({ thread }) => thread);
+}
+
 export function sortSettledThreads<T extends SettledThreadTimestampInput & { readonly id: string }>(
   threads: readonly T[],
 ): T[] {

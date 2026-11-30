@@ -11,6 +11,7 @@ import {
   sortActiveThreadsByOrderKey,
   sortSettledThreads,
   sortThreads,
+  sortThreadsByRecentActivity,
   type SettledThreadTimestampInput,
   type ThreadSortInput,
 } from "./threadSort.ts";
@@ -375,5 +376,64 @@ describe("sortActiveThreads", () => {
       "arranged-old",
     ]);
     expect(threads.map((thread) => thread.activeOrderKey)).toEqual(["a", "b", undefined]);
+  });
+});
+
+describe("sortThreadsByRecentActivity", () => {
+  const activity = (input: {
+    id: string;
+    latestUserMessageAt?: string | null;
+    completedAt?: string;
+    updatedAt?: string;
+  }) => ({
+    id: input.id,
+    createdAt: "2026-03-01T00:00:00.000Z",
+    updatedAt: input.updatedAt ?? "2026-03-01T00:00:00.000Z",
+    latestUserMessageAt: input.latestUserMessageAt ?? null,
+    latestRun:
+      input.completedAt === undefined
+        ? null
+        : {
+            runId: RunId.make(`run-${input.id}`),
+            status: "completed" as const,
+            assistantMessageId: null,
+            requestedAt: input.completedAt,
+            startedAt: input.completedAt,
+            completedAt: input.completedAt,
+          },
+  });
+
+  it("puts the most recently active thread first, counting a finished run", () => {
+    const sorted = sortThreadsByRecentActivity([
+      activity({ id: "old-message", latestUserMessageAt: "2026-03-09T09:00:00.000Z" }),
+      activity({
+        id: "run-finished-last",
+        latestUserMessageAt: "2026-03-09T08:00:00.000Z",
+        completedAt: "2026-03-09T11:00:00.000Z",
+      }),
+      activity({ id: "new-message", latestUserMessageAt: "2026-03-09T10:00:00.000Z" }),
+    ]);
+
+    expect(sorted.map((thread) => thread.id)).toEqual([
+      "run-finished-last",
+      "new-message",
+      "old-message",
+    ]);
+  });
+
+  it("falls back to the last update, then keeps the given order between ties", () => {
+    const sorted = sortThreadsByRecentActivity([
+      activity({ id: "untouched" }),
+      activity({ id: "tie-first", latestUserMessageAt: "2026-03-09T10:00:00.000Z" }),
+      activity({ id: "updated", updatedAt: "2026-03-09T12:00:00.000Z" }),
+      activity({ id: "tie-second", latestUserMessageAt: "2026-03-09T10:00:00.000Z" }),
+    ]);
+
+    expect(sorted.map((thread) => thread.id)).toEqual([
+      "updated",
+      "tie-first",
+      "tie-second",
+      "untouched",
+    ]);
   });
 });

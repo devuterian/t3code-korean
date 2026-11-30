@@ -32,6 +32,7 @@ import {
   resolveThreadActivityTimestamp,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
+  sortThreadsByRecentActivity,
 } from "@t3tools/client-runtime/state/thread-sort";
 import { isListedThreadLineage, type EnvironmentId, type ProjectId } from "@t3tools/contracts";
 import type {
@@ -362,19 +363,6 @@ export function resolveThreadListV2RowStatus(
 function parseTimestampMs(isoDate: string): number {
   const parsed = Date.parse(isoDate);
   return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-/** Newest activity first. Ties keep the given order. */
-function sortThreadsByRecentActivity(
-  threads: ReadonlyArray<EnvironmentThreadShell>,
-): EnvironmentThreadShell[] {
-  return threads
-    .map((thread) => ({
-      thread,
-      activityMs: parseTimestampMs(resolveThreadActivityTimestamp(thread) ?? thread.createdAt),
-    }))
-    .sort((left, right) => right.activityMs - left.activityMs)
-    .map(({ thread }) => thread);
 }
 
 function sortThreadsForListV2<
