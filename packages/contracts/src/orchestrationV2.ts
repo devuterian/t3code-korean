@@ -1482,6 +1482,8 @@ const MonitorPullRequestStamp = Schema.Struct({
   watchEnded: Schema.optional(Schema.Boolean),
   /** Set on a wake covering several pull requests. */
   section: Schema.optional(PullRequestWakeSection),
+  /** For a mixed wake, the remarks that remain relevant if its head changes. */
+  remarks: Schema.optional(PullRequestWakeSection),
 });
 
 /** Encode legacy background_command/background_task shapes first so older clients accept command/subagent sources. */
@@ -3939,6 +3941,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
      * makes the read's answer describe the old head, so the cleared answer stays.
      */
     checksPendingBefore: Schema.optional(Schema.Boolean),
+    headShaBefore: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
     /** With `watch: null`, the state the ended watch keeps instead of its last saved one. */
     endedWatch: Schema.optional(ThreadPullRequestWatch),
     /** More watches of this thread recorded together, which `wake` also reports on. */
@@ -3949,8 +3952,10 @@ const OrchestrationV2InternalCommand = Schema.Union([
           startedAt: IsoDateTime,
           watch: Schema.NullOr(ThreadPullRequestWatch),
           checksPendingBefore: Schema.optional(Schema.Boolean),
+          headShaBefore: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
           endedWatch: Schema.optional(ThreadPullRequestWatch),
           includesRemarks: Schema.optional(Schema.Boolean),
+          remarks: Schema.optional(PullRequestWakeSection),
         }),
       ),
     ),
@@ -3959,8 +3964,9 @@ const OrchestrationV2InternalCommand = Schema.Union([
         messageId: MessageId,
         text: Schema.String,
         notification: OrchestrationV2Notification,
-        /** Comments stay worth reading after a push, so the wake outlives a newer head. */
+        /** A remarks-only wake outlives a newer head. */
         includesRemarks: Schema.optional(Schema.Boolean),
+        remarks: Schema.optional(PullRequestWakeSection),
         /** With `others`, each pull request's own part, in the same order. */
         sections: Schema.optional(Schema.Array(PullRequestWakeSection)),
       }),

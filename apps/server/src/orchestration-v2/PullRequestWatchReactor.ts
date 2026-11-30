@@ -47,8 +47,11 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 import {
+  authoredGitHubCommentUrl,
   combinePullRequestWatchWakes,
   evaluatePullRequestWatch,
+  freshPullRequestRemarks,
+  isGitHubCommentCommand,
   PULL_REQUEST_WATCH_NO_CHECKS_MS,
   pullRequestWatchEndMessage,
   pullRequestWatchMessage,
@@ -113,6 +116,11 @@ interface Wake {
   readonly text: string;
   readonly notification: OrchestrationV2Notification;
   readonly includesRemarks?: boolean;
+  readonly remarks?: {
+    readonly text: string;
+    readonly outcome: OrchestrationV2Notification["outcome"];
+    readonly summary: string;
+  };
 }
 
 /** A wake a pass holds back so each thread gets one for everything the pass found. */
@@ -208,8 +216,10 @@ function planRead(
 }
 
 // Lets the orchestrator tell that a push cleared the answer while this read was in flight.
-const checksPendingBeforeOf = ({ watch }: WatchTarget) =>
-  watch.checksPending === undefined ? {} : { checksPendingBefore: watch.checksPending };
+const watchVersionOf = ({ watch }: WatchTarget) => ({
+  headShaBefore: watch.headSha,
+  ...(watch.checksPending === undefined ? {} : { checksPendingBefore: watch.checksPending }),
+});
 
 function watchesEqual(left: ThreadPullRequestWatch, right: ThreadPullRequestWatch): boolean {
   return (
@@ -350,7 +360,7 @@ export const make = Effect.gen(function* () {
       ...identityOf(target.link),
       startedAt: target.watch.startedAt,
       watch: next,
-      ...checksPendingBeforeOf(target),
+      ...watchVersionOf(target),
       ...(endedWatch === undefined ? {} : { endedWatch }),
       ...(wake === undefined
         ? {}
@@ -502,19 +512,21 @@ export const make = Effect.gen(function* () {
       ...identityOf(first.target.link),
       startedAt: first.target.watch.startedAt,
       watch: first.next,
-      ...checksPendingBeforeOf(first.target),
+      ...watchVersionOf(first.target),
       ...(first.endedWatch === undefined ? {} : { endedWatch: first.endedWatch }),
       others: rest.map((item) => ({
         ...identityOf(item.target.link),
         startedAt: item.target.watch.startedAt,
         watch: item.next,
-        ...checksPendingBeforeOf(item.target),
+        ...watchVersionOf(item.target),
         ...(item.endedWatch === undefined ? {} : { endedWatch: item.endedWatch }),
         ...(item.wake.includesRemarks === true ? { includesRemarks: true } : {}),
+        ...(item.wake.remarks === undefined ? {} : { remarks: item.wake.remarks }),
       })),
       wake: {
         ...combinePullRequestWatchWakes([first.wake, ...rest.map((item) => item.wake)]),
         ...(first.wake.includesRemarks === true ? { includesRemarks: true } : {}),
+        ...(first.wake.remarks === undefined ? {} : { remarks: first.wake.remarks }),
         sections: items.map(({ wake }) => ({
           text: wake.text,
           outcome: wake.notification.outcome,
@@ -533,13 +545,33 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const sendHeld = Effect.suspend(() => {
+  const sendHeld = Effect.gen(function* () {
+    const currentHeads = new Map<string, string | undefined>();
+    const wakes = held;
+    held = [];
     const byThread = new Map<string, Array<HeldWake>>();
-    for (const item of held) {
+    for (const item of wakes) {
+      if (item.next !== null && item.wake.includesRemarks !== true) {
+        if (!currentHeads.has(item.groupKey)) {
+          const reference = {
+            projectId: item.target.thread.projectId,
+            ...identityOf(item.target.link),
+          };
+          const head = yield* pullRequests.detail(reference, { fresh: true }).pipe(
+            Effect.map((detail) => (detail.state === "open" ? detail.headSha : undefined)),
+            Effect.orElseSucceed(() => undefined),
+          );
+          currentHeads.set(item.groupKey, head);
+        }
+        const head = currentHeads.get(item.groupKey);
+        if (head === undefined || head !== item.next.headSha) {
+          lastReads.delete(item.groupKey);
+          continue;
+        }
+      }
       byThread.set(item.target.thread.id, [...(byThread.get(item.target.thread.id) ?? []), item]);
     }
-    held = [];
-    return Effect.forEach(
+    yield* Effect.forEach(
       byThread.values(),
       ([first, ...rest]) =>
         rest.length === 0
@@ -746,35 +778,93 @@ export const make = Effect.gen(function* () {
       status: fingerprint?.status ?? null,
       remarks: fingerprint?.remarks ?? null,
     });
-    yield* eachTarget(group, (target) => {
-      const report = evaluatePullRequestWatch(target.watch, detail, remarks, now);
-      if (report.changes.length > 0) {
-        const wake = {
-          ...pullRequestWatchMessage({
+    yield* eachTarget(group, (target) =>
+      Effect.gen(function* () {
+        const urls = new Set<string>();
+        for (const remark of freshPullRequestRemarks(target.watch, remarks ?? [])) {
+          if (
+            remark.url?.startsWith("https://github.com/") &&
+            remark.url.includes("#issuecomment-")
+          ) {
+            urls.add(remark.url.toLowerCase());
+          }
+        }
+        const receipts = new Set<string>();
+        let pending = false;
+        if (urls.size > 0) {
+          const commands = yield* projections.getPullRequestCommentCommands(target.thread.id, [
+            ...urls,
+          ]);
+          for (const item of commands) {
+            if (item.type !== "command_execution" || !isGitHubCommentCommand(item.input)) continue;
+            if (isOrchestrationV2WorkActive(item.status)) {
+              pending = true;
+            } else if (item.status === "completed" && !commandIndicatesFailure(item)) {
+              const url = authoredGitHubCommentUrl(item.input, item.output ?? "");
+              if (url !== undefined) receipts.add(url);
+            }
+          }
+        }
+        if (pending) {
+          const read = lastReads.get(group.key);
+          if (read !== undefined) lastReads.set(group.key, { ...read, remarksComplete: false });
+        }
+        const report = evaluatePullRequestWatch(
+          target.watch,
+          detail,
+          pending ? null : remarks,
+          now,
+          receipts,
+        );
+        if (report.changes.length > 0) {
+          const message = {
             number: target.link.number,
             url: target.link.url,
             baseBranch: detail.baseBranch,
             headSha: report.next.headSha,
             report,
-          }),
-          includesRemarks: report.changes.some((change) => change.kind === "remarks"),
-        };
-        // An ending watch keeps what this pass saw, so watching again starts from it.
-        return hold(
-          report.exhausted
-            ? {
-                groupKey: group.key,
-                target,
-                next: null,
-                endedWatch: report.next,
-                wake,
-                reason: "comment-limit",
-              }
-            : { groupKey: group.key, target, next: report.next, wake },
-        );
-      }
-      return watchesEqual(report.next, target.watch) ? Effect.void : record(target, report.next);
-    });
+          };
+          const remarkChanges = report.changes.filter((change) => change.kind === "remarks");
+          const remarksOnly = remarkChanges.length === report.changes.length;
+          const retained =
+            remarkChanges.length > 0 && !remarksOnly
+              ? pullRequestWatchMessage({
+                  ...message,
+                  report: { ...report, changes: remarkChanges },
+                })
+              : undefined;
+          const wake = {
+            ...pullRequestWatchMessage(message),
+            includesRemarks: remarksOnly,
+            ...(retained === undefined
+              ? {}
+              : {
+                  remarks: {
+                    text: retained.text,
+                    outcome: retained.notification.outcome,
+                    summary: retained.notification.summary,
+                  },
+                }),
+          };
+          // An ending watch keeps what this pass saw, so watching again starts from it.
+          return yield* hold(
+            report.exhausted
+              ? {
+                  groupKey: group.key,
+                  target,
+                  next: null,
+                  endedWatch: report.next,
+                  wake,
+                  reason: "comment-limit",
+                }
+              : { groupKey: group.key, target, next: report.next, wake },
+          );
+        }
+        return yield* watchesEqual(report.next, target.watch)
+          ? Effect.void
+          : record(target, report.next);
+      }),
+    );
   });
 
   /** Every watch, or with `changed`, only that pull request's after its host reported a change. */
@@ -921,10 +1011,9 @@ export const make = Effect.gen(function* () {
       Stream.runForEach(engine.streamDomainEvents, (event) => {
         if (event.type === "run.updated") {
           // A run can stop before its command reports that it ended.
+          if (!isTerminalRunStatus(event.payload.status)) return Effect.void;
           const commands = agentEnds.get(event.threadId);
-          if (commands === undefined || !isTerminalRunStatus(event.payload.status)) {
-            return Effect.void;
-          }
+          if (commands === undefined) return Effect.void;
           for (const id of commands.keys()) if (!finished.has(id)) commands.delete(id);
           if (commands.size === 0) agentEnds.delete(event.threadId);
           return Effect.void;
