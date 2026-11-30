@@ -468,7 +468,7 @@ export const CodexDriver: ProviderDriver<
     const nativeGeneration = yield* makeCodexTextGeneration(
       effectiveConfig,
       processEnv,
-      snapshot.getSnapshot.pipe(Effect.map((value) => value.models)),
+      snapshot.getSnapshot,
       resolveRuntime,
     );
     const protect = <A>(operation: string, task: Effect.Effect<A, TextGenerationError>) =>

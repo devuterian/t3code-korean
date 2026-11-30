@@ -12,6 +12,7 @@ import {
   createCitationCommentInput,
   findAssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
+import { isMacPlatform } from "~/lib/utils";
 import { act, render } from "../../test/render";
 import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
@@ -260,6 +261,25 @@ it.each(["blocked", "refusedLater"] as const)(
       .toHaveAttribute("data-prompt", `See ${serializeAssistantCitation(citation)} x`);
   },
 );
+
+it("undoes the last comment change after saving the comment unchanged", async () => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  await using screen = await render(<Composer question={false} editorRef={editorRef} />);
+  const comment = page.getByLabelText("Comment on selected text");
+  const undo = isMacPlatform(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}";
+
+  await page.getByRole("button", { name: "Add comment to citation" }).click();
+  await expect.element(comment).toHaveFocus();
+  await userEvent.keyboard("check{Enter}");
+  await expect.element(comment).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Edit citation comment" }).click();
+  await expect.element(comment).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(comment).not.toBeInTheDocument();
+  await userEvent.keyboard(undo);
+
+  await expect.element(screen.getByRole("status")).toHaveAttribute("data-prompt", promptBefore);
+});
 
 it("keeps the following word whole when typing after a citation saved mid-text", async () => {
   const editorRef = createRef<ComposerPromptEditorHandle>();
