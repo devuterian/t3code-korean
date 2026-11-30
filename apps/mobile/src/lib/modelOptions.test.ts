@@ -952,7 +952,7 @@ describe("synchronized mobile model visibility", () => {
       providers: [{ ...config.providers[0], instanceId }],
     } as unknown as ServerConfig;
     expect(
-      buildModelOptions(named, { instanceId, model: "fallback" }, instanceId, null).map(
+      buildModelOptions(named, { instanceId, model: "fallback" }, instanceId, null, "composer").map(
         (option) => option.selection.model,
       ),
     ).toContain("fallback");
