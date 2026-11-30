@@ -3240,10 +3240,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "en el ordenador que abrió esta página"
-      ]
+      "c": [" ", "en el ordenador que abrió esta página"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3255,10 +3252,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· quien lo ejecute obtiene este acceso"
-      ]
+      "c": [" ", "· quien lo ejecute obtiene este acceso"]
     }
   ],
   "c54cc9c75db9dc58": "Aprueba solo un inicio de sesión que acabes de iniciar.",
@@ -9157,21 +9151,6 @@
   "d797c9687a256a50": "Conéctate a tu servidor desde el teléfono o la tableta.",
   "c21858dee1b62639": "Enlace de {store}",
   "cdcdc54a444a3636": "Escanéalo con la cámara del teléfono.",
-  "73da41e93823fd71": [
-    "No recomendamos gestionar varias cuentas de ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " en T3 Code.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Más información"
-    }
-  ],
   "78196d04f05923d0": "Alertas del sistema cuando un hilo termina, falla o necesita una respuesta o aprobación. Se aplica a este dispositivo mientras T3 Code está abierto.",
   "24a0ac9e7e55975c": "Las notificaciones requieren un navegador compatible con HTTPS, o la app de escritorio. Solo sonido sigue disponible.",
   "6b0b1dd4d399d3c6": "Las notificaciones no están disponibles en este navegador. Solo sonido sigue disponible.",

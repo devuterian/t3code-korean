@@ -3239,10 +3239,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "na komputerze, który otworzył tę stronę"
-      ]
+      "c": [" ", "na komputerze, który otworzył tę stronę"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3254,10 +3251,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· dostęp otrzymuje każdy, kto go uruchamia"
-      ]
+      "c": [" ", "· dostęp otrzymuje każdy, kto go uruchamia"]
     }
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
@@ -9129,21 +9123,6 @@
   "d797c9687a256a50": "Połącz się ze swoim serwerem z telefonu lub tabletu.",
   "c21858dee1b62639": "Link {store}",
   "cdcdc54a444a3636": "Zeskanuj aparatem telefonu.",
-  "73da41e93823fd71": [
-    "Nie zalecamy zarządzania wieloma kontami ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " w aplikacji T3 Code.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Więcej informacji"
-    }
-  ],
   "78196d04f05923d0": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy T3 Code jest otwarty.",
   "24a0ac9e7e55975c": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
   "6b0b1dd4d399d3c6": "Powiadomienia są niedostępne w tej przeglądarce. Sam dźwięk nadal jest dostępny.",

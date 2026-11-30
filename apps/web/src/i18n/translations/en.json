@@ -3240,10 +3240,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "on the computer that opened this page"
-      ]
+      "c": [" ", "on the computer that opened this page"]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3255,10 +3252,7 @@
     {
       "t": "span",
       "i": 2,
-      "c": [
-        " ",
-        "· whoever runs it gets this access"
-      ]
+      "c": [" ", "· whoever runs it gets this access"]
     }
   ],
   "c54cc9c75db9dc58": "Only approve a sign-in you just started.",
@@ -9166,21 +9160,6 @@
   "d797c9687a256a50": "Connect to your server from your phone or tablet.",
   "c21858dee1b62639": "{store} link",
   "cdcdc54a444a3636": "Scan with your phone camera.",
-  "73da41e93823fd71": [
-    "We do not recommend managing multiple ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " accounts in T3 Code.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "More info"
-    }
-  ],
   "78196d04f05923d0": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.",
   "24a0ac9e7e55975c": "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
   "6b0b1dd4d399d3c6": "Notifications are unavailable in this browser. Sound only is still available.",
