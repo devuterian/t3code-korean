@@ -245,7 +245,8 @@ describe("SettingsServerControlsRouteScreen", () => {
     "does not send idle timeout changes to an excluded target with idle capability %s",
     async (idleCapability) => {
       const remote = environment("remote", "Remote");
-      remote.serverConfig.environment.capabilities.threadAutoSettlement = false;
+      // Shared settings sync skips a server that is not connected, so it only gets the rest of a patch.
+      remote.connection.phase = "connecting";
       remote.serverConfig.environment.capabilities.providerSessionIdleTimeout = idleCapability;
       mocks.targets = [environment("local", "Local"), remote];
       act(() => root.render(<SettingsThreadsRouteScreen />));
