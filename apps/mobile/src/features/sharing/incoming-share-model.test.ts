@@ -285,7 +285,7 @@ describe("incoming native shares", () => {
     expect(result.warnings).toEqual([]);
     expect(result.attachments).toEqual([
       {
-        id: "share-svg:file:0",
+        id: "share-svg-file-0",
         type: "file",
         name: "diagram.svg",
         mimeType: "image/svg+xml",

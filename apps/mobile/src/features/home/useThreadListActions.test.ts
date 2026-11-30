@@ -43,6 +43,10 @@ vi.mock("react", () => ({
   useCallback: (callback: unknown) => callback,
   useRef: (current: unknown) => ({ current }),
 }));
+// The fork's shared active-thread sort; manual order is the upstream behavior these tests cover.
+vi.mock("../threads/use-active-thread-sort", () => ({
+  useActiveThreadSort: () => ({ order: "manual" }),
+}));
 vi.mock("../../lib/useStableCallback", () => ({
   useStableCallback: (callback: unknown) => callback,
 }));

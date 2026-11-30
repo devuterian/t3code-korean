@@ -16,6 +16,10 @@ vi.mock("react-native", () => ({
 vi.mock("../../components/ui/ScreenContent", () => ({
   ScreenContent: ({ children }: { children: ReactNode }) => children,
 }));
+// The image-cite modal loads Expo native modules; the host only wraps the screen in its provider.
+vi.mock("../imageCite/ImageCiteProvider", () => ({
+  ImageCiteProvider: (props: { children: ReactNode }) => props.children,
+}));
 vi.mock("./ThreadDetailScreen", () => ({
   ThreadDetailScreen: (props: Record<string, unknown>) => {
     screen.renders += 1;

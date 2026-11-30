@@ -11,6 +11,7 @@ import {
   createWidgetRefresher,
   WIDGET_REFRESH_INTERVAL,
 } from "./subscriptionUsageSnapshot";
+import { providerColors } from "../features/usage/providerColors";
 
 const checkedAt = "2026-09-05T12:00:00.000Z";
 const now = Date.parse(checkedAt);
@@ -99,8 +100,9 @@ describe("subscription widget snapshots", () => {
       deepLink,
     );
     const session = snapshot.providers[0]?.windows.find((w) => w.kind === "session");
+    // An instance without a display name shows its instance id (fork); an email still shows initials.
     expect(session?.accounts).toStrictEqual([
-      { name: "RE", remaining: 60, refill: 0 },
+      { name: "Rex", remaining: 60, refill: 0 },
       {
         name: "smol",
         color: "#4c6ef5",
@@ -110,7 +112,7 @@ describe("subscription widget snapshots", () => {
         reset: expect.any(String),
         durationMs: 300 * 60_000,
       },
-      { name: "RE2" },
+      { name: "RE" },
     ]);
     expect(JSON.stringify(snapshot)).not.toContain("example.com");
   });
@@ -212,6 +214,7 @@ describe("subscription widget snapshots", () => {
     expect(failed.providers).toEqual([
       {
         name: "Codex",
+        colors: { light: providerColors("light").codex, dark: providerColors("dark").codex },
         detail: "No limits available",
         windows: [],
         expiresAt: 0,
@@ -316,7 +319,7 @@ describe("subscription widget expiry", () => {
         deepLink,
       );
       expect(snapshot.providers[0]).toMatchObject({
-        detail: "2 accounts · pooled",
+        detail: "Available subscription limits",
         expiresAt,
         windows: [{ remaining: 60, reset: expect.stringMatching(label) }],
       });

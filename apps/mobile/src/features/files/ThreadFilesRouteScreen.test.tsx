@@ -131,6 +131,10 @@ vi.mock("./MissingFileSearch", () => ({
     </button>
   ),
 }));
+// The image-cite modal loads Expo native modules; the file screen only wraps its children.
+vi.mock("../imageCite/ImageCiteProvider", () => ({
+  ImageCiteProvider: (props: { children: ReactNode }) => props.children,
+}));
 vi.mock("./WorkspaceFilePreviewError", () => ({ WorkspaceFilePreviewError: stub }));
 vi.mock("./WorkspaceFileVideoPreview", () => ({ WorkspaceFileVideoPreview: stub }));
 vi.mock("./WorkspaceFileWebPreview", () => ({ WorkspaceFileWebPreview: stub }));

@@ -20,6 +20,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react", () => ({
+  // The fork's image cite context; null here, as outside a thread, so no cite action is offered.
+  createContext: <A>(defaultValue: A) => ({ defaultValue }),
+  use: () => null,
   useEffect: () => {},
   useRef: <A>(current: A) => ({ current }),
   useState: <A>(initial: A) => [initial, () => {}],
