@@ -6,7 +6,8 @@ import * as NodePath from "node:path";
 
 const ROOT = NodePath.join(import.meta.dirname, "..");
 const APPS = ["web", "mobile", "desktop"];
-const FORMAL = /(합니다|습니다|십시오|하시겠|해 주세요|주십시오|습니까|십니까)/;
+const FORMAL =
+  /(합니다|입니다|됩니다|습니다|ㅂ니다|십시오|하시겠|해 주세요|주십시오|습니까|십니까)/;
 const KEEP_ENGLISH = new Set([
   "CPU",
   "Conventional Commits",
