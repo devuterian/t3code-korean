@@ -5911,7 +5911,6 @@
   "bc03e11dd5872fd5": "Unable to load workspace image.",
   "078f2b8cc66de67c": "Unable to load file preview.",
   "fa1583b41113bf2e": "Checking file access...",
-  "94e68b57b9d38925": "Read-only connection. Unsaved edits are kept until write access returns.",
   "944f4dc367eea775": [
     "Attempted path",
     {
@@ -5938,6 +5937,7 @@
     },
     ". Check the link's path or locate the file in Files."
   ],
+  "94e68b57b9d38925": "Read-only connection. Unsaved edits are kept until write access returns.",
   "d715e9494fdbaaf6": "The font could not be loaded.",
   "ff17c777a72b4408": "Font previews are limited to 10 MB.",
   "6bd41ad699e22f10": "The font is unavailable.",
@@ -5958,6 +5958,9 @@
   "b75105bef8f564a4": "Showing the first 1,024 columns. Source and Save retain every column.",
   "2a6e1b1f209c3888": "This file is empty.",
   "192fc79eb3b5b2cb": "This diagram contains resource URLs, markup, node metadata, or custom configuration. Show Mermaid source to inspect it safely.",
+  "ebac85f732654f10": "Search projects for file",
+  "bade902a1eedec95": "No unique matching file found.",
+  "67daede9aa8707e7": "File search failed. Try again.",
   "3bd23d5083b5d405": "{count, plural, one {{formatted} cell} other {{formatted} cells}}",
   "192bad6b5ce4de80": "Cell {number}",
   "e7b4d35b3eeeb470": "Cell {number} HTML output",

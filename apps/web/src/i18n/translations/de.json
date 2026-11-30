@@ -5910,7 +5910,6 @@
   "bc03e11dd5872fd5": "Bild aus dem Arbeitsbereich kann nicht geladen werden.",
   "078f2b8cc66de67c": "Dateivorschau kann nicht geladen werden.",
   "fa1583b41113bf2e": "Dateizugriff wird geprüft...",
-  "94e68b57b9d38925": "Schreibgeschützte Verbindung. Nicht gespeicherte Änderungen bleiben erhalten, bis Schreibzugriff zurückkehrt.",
   "944f4dc367eea775": [
     "Versuchter Pfad",
     {
@@ -5937,6 +5936,7 @@
     },
     ". Prüfe den Pfad des Links oder suche die Datei unter Dateien."
   ],
+  "94e68b57b9d38925": "Schreibgeschützte Verbindung. Nicht gespeicherte Änderungen bleiben erhalten, bis Schreibzugriff zurückkehrt.",
   "d715e9494fdbaaf6": "Die Schriftart konnte nicht geladen werden.",
   "ff17c777a72b4408": "Schriftvorschauen sind auf 10 MB begrenzt.",
   "6bd41ad699e22f10": "Die Schriftart ist nicht verfügbar.",
@@ -5957,6 +5957,9 @@
   "b75105bef8f564a4": "Die ersten 1.024 Spalten werden angezeigt. Quelltext und Speichern behalten alle Spalten.",
   "2a6e1b1f209c3888": "Diese Datei ist leer.",
   "192fc79eb3b5b2cb": "Dieses Diagramm enthält Ressourcen-URLs, Markup, Knotenmetadaten oder eine benutzerdefinierte Konfiguration. Zeige den Mermaid-Quelltext an, um es sicher zu prüfen.",
+  "ebac85f732654f10": "Search projects for file",
+  "bade902a1eedec95": "No unique matching file found.",
+  "67daede9aa8707e7": "File search failed. Try again.",
   "3bd23d5083b5d405": "{count, plural, one {{formatted} Zelle} other {{formatted} Zellen}}",
   "192bad6b5ce4de80": "Zelle {number}",
   "e7b4d35b3eeeb470": "HTML-Ausgabe von Zelle {number}",

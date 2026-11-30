@@ -5909,7 +5909,6 @@
   "bc03e11dd5872fd5": "Não foi possível carregar a imagem do workspace.",
   "078f2b8cc66de67c": "Não foi possível carregar a pré-visualização do arquivo.",
   "fa1583b41113bf2e": "Verificando acesso aos arquivos...",
-  "94e68b57b9d38925": "Conexão somente leitura. As edições não salvas são mantidas até o acesso de gravação voltar.",
   "944f4dc367eea775": [
     "Caminho tentado",
     {
@@ -5936,6 +5935,7 @@
     },
     ". Verifique o caminho do link ou localize o arquivo em Arquivos."
   ],
+  "94e68b57b9d38925": "Conexão somente leitura. As edições não salvas são mantidas até o acesso de gravação voltar.",
   "d715e9494fdbaaf6": "Não foi possível carregar a fonte.",
   "ff17c777a72b4408": "As pré-visualizações de fontes são limitadas a 10 MB.",
   "6bd41ad699e22f10": "A fonte não está disponível.",
@@ -5956,6 +5956,9 @@
   "b75105bef8f564a4": "Mostrando as primeiras 1.024 colunas. O código-fonte e o arquivo salvo mantêm todas as colunas.",
   "2a6e1b1f209c3888": "Este arquivo está vazio.",
   "192fc79eb3b5b2cb": "Este diagrama contém URLs de recursos, markup, metadados de nós ou configuração personalizada. Mostre o código Mermaid para inspecioná-lo com segurança.",
+  "ebac85f732654f10": "Search projects for file",
+  "bade902a1eedec95": "No unique matching file found.",
+  "67daede9aa8707e7": "File search failed. Try again.",
   "3bd23d5083b5d405": "{count, plural, one {{formatted} célula} other {{formatted} células}}",
   "192bad6b5ce4de80": "Célula {number}",
   "e7b4d35b3eeeb470": "Saída HTML da célula {number}",

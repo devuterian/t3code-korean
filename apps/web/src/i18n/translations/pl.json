@@ -5911,7 +5911,6 @@
   "bc03e11dd5872fd5": "Nie udało się wczytać obrazu obszaru roboczego.",
   "078f2b8cc66de67c": "Nie udało się wczytać podglądu pliku.",
   "fa1583b41113bf2e": "Sprawdzanie dostępu do pliku...",
-  "94e68b57b9d38925": "Połączenie tylko do odczytu. Niezapisane edycje są przechowywane do czasu powrotu dostępu do zapisu.",
   "944f4dc367eea775": [
     "Próbowana ścieżka",
     {
@@ -5938,6 +5937,7 @@
     },
     ". Sprawdź ścieżkę linku lub znajdź plik w Plikach."
   ],
+  "94e68b57b9d38925": "Połączenie tylko do odczytu. Niezapisane edycje są przechowywane do czasu powrotu dostępu do zapisu.",
   "d715e9494fdbaaf6": "Nie udało się wczytać czcionki.",
   "ff17c777a72b4408": "Podglądy czcionek są ograniczone do 10 MB.",
   "6bd41ad699e22f10": "Czcionka jest niedostępna.",
@@ -5958,6 +5958,9 @@
   "b75105bef8f564a4": "Wyświetlanie pierwszych 1024 kolumn. Opcje Źródło i Zapisz zachowują każdą kolumnę.",
   "2a6e1b1f209c3888": "Ten plik jest pusty.",
   "192fc79eb3b5b2cb": "Ten diagram zawiera adresy URL zasobów, znaczniki, metadane węzłów lub konfigurację niestandardową. Pokaż źródło Mermaid, aby bezpiecznie go obejrzeć.",
+  "ebac85f732654f10": "Search projects for file",
+  "bade902a1eedec95": "No unique matching file found.",
+  "67daede9aa8707e7": "File search failed. Try again.",
   "3bd23d5083b5d405": "{count, plural, one {{formatted} komórka} few {{formatted} komórki} many {{formatted} komórek} other {{formatted} komórek}}",
   "192bad6b5ce4de80": "Komórka {number}",
   "e7b4d35b3eeeb470": "Wynik HTML komórki {number}",

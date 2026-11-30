@@ -5910,7 +5910,6 @@
   "bc03e11dd5872fd5": "Det gick inte att läsa in bilden från arbetsytan.",
   "078f2b8cc66de67c": "Det gick inte att läsa in förhandsvisningen av filen.",
   "fa1583b41113bf2e": "Kontrollerar filåtkomst...",
-  "94e68b57b9d38925": "Skrivskyddad anslutning. Osparade ändringar behålls tills skrivåtkomsten är tillbaka.",
   "944f4dc367eea775": [
     "Försökte med sökvägen",
     {
@@ -5937,6 +5936,7 @@
     },
     ". Kontrollera länkens sökväg eller leta upp filen i Filer."
   ],
+  "94e68b57b9d38925": "Skrivskyddad anslutning. Osparade ändringar behålls tills skrivåtkomsten är tillbaka.",
   "d715e9494fdbaaf6": "Teckensnittet kunde inte läsas in.",
   "ff17c777a72b4408": "Förhandsvisningar av teckensnitt är begränsade till 10 MB.",
   "6bd41ad699e22f10": "Teckensnittet är inte tillgängligt.",
@@ -5957,6 +5957,9 @@
   "b75105bef8f564a4": "Visar de första 1 024 kolumnerna. Källa och Spara behåller alla kolumner.",
   "2a6e1b1f209c3888": "Den här filen är tom.",
   "192fc79eb3b5b2cb": "Det här diagrammet innehåller resurs-URL:er, markup, nodmetadata eller anpassad konfiguration. Visa Mermaid-källan för att granska det säkert.",
+  "ebac85f732654f10": "Search projects for file",
+  "bade902a1eedec95": "No unique matching file found.",
+  "67daede9aa8707e7": "File search failed. Try again.",
   "3bd23d5083b5d405": "{count, plural, one {{formatted} cell} other {{formatted} celler}}",
   "192bad6b5ce4de80": "Cell {number}",
   "e7b4d35b3eeeb470": "HTML-utdata för cell {number}",

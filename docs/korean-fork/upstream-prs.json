@@ -237,41 +237,49 @@
   "45514": {
     "title": "perf(server): keep overlapping workspace and Git refreshes from flooding the server",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45515": {
     "title": "fix(clients): missing file links no longer trigger automatic project-wide searches",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45737": {
     "title": "fix(server): stop stale and advisory PR watch wakes",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45513": {
     "title": "fix(server): managed Codex on Windows no longer adopts a .cmd shim",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45296": {
     "title": "fix(web): Codex browser-complete markers no longer show as raw text",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "44805": {
     "title": "fix(claude): report rejected subscription logins in provider status",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45650": {
     "title": "fix(web): let Settings scroll over the terminal font preview",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45408": {
     "title": "fix(mobile): zoomed Android PDF tiles no longer flicker when the cache is full",
     "asked": "2026-11-30",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-11-30"
   }
 }
