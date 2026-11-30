@@ -142,6 +142,8 @@ once). Run it as a background task, wait until
 `<tmp>/home/userdata/server-runtime.json` appears and its port answers
 `/.well-known/t3/environment` with the new `serverVersion`, then kill that PID
 and the backend PID from that file (SIGTERM is ignored; use `kill -9`).
+The fake `HOME` has no keychain, so macOS shows a "Keychain Not Found" dialog for
+`t3code Key` while it runs. Press Cancel, never Reset To Defaults.
 
 Windows (no push needed yet; ship the commits as a bundle):
 
