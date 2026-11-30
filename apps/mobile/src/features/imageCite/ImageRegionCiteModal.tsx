@@ -276,43 +276,45 @@ export function ImageRegionCiteModal(props: {
     if (!citing) props.onClose();
   };
 
-  const cite = async () => {
+  // A promise chain, not `try`/`finally`: React Compiler cannot lower either inside a component.
+  const cite = () => {
     if (!image || !region || citing) return;
     setCiting(true);
-    try {
-      // A tapped point is sent as the whole image, with its position leading the comment.
-      const point = isImagePointRegion(region);
-      const attachment = point
-        ? await imagePointAttachment({
-            uri: image.uri,
-            name: imagePointCitationName(props.source.name),
-          })
-        : await cropImageRegionAttachment({
-            uri: image.uri,
-            region,
-            name: imageRegionCitationName(props.source.name),
-          });
-      const citedComment = point
-        ? `[${formatImagePoint(region)}]${comment.trim() ? ` ${comment}` : ""}`
-        : comment;
-      const draftKey = scopedThreadKey(props.environmentId, props.threadId);
-      if (!insertComposerDraftImageCitation(draftKey, attachment, citedComment)) {
+    // A tapped point is sent as the whole image, with its position leading the comment.
+    const point = isImagePointRegion(region);
+    const citedComment = point
+      ? `[${formatImagePoint(region)}]${comment.trim() ? ` ${comment}` : ""}`
+      : comment;
+    const attachment = point
+      ? imagePointAttachment({
+          uri: image.uri,
+          name: imagePointCitationName(props.source.name),
+        })
+      : cropImageRegionAttachment({
+          uri: image.uri,
+          region,
+          name: imageRegionCitationName(props.source.name),
+        });
+    void attachment
+      .then((cited) => {
+        const draftKey = scopedThreadKey(props.environmentId, props.threadId);
+        if (!insertComposerDraftImageCitation(draftKey, cited, citedComment)) {
+          Alert.alert(
+            gt("Could not add the region"),
+            gt("Remove some attachments or context from the draft and try again."),
+          );
+          return;
+        }
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        props.onClose();
+      })
+      .catch((cause: unknown) => {
         Alert.alert(
-          gt("Could not add the region"),
-          gt("Remove some attachments or context from the draft and try again."),
+          gt("Could not cite region"),
+          cause instanceof Error ? cause.message : gt("Try again."),
         );
-        return;
-      }
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      props.onClose();
-    } catch (cause) {
-      Alert.alert(
-        gt("Could not cite region"),
-        cause instanceof Error ? cause.message : gt("Try again."),
-      );
-    } finally {
-      setCiting(false);
-    }
+      })
+      .finally(() => setCiting(false));
   };
 
   return (
@@ -368,7 +370,7 @@ export function ImageRegionCiteModal(props: {
               label={citing ? gt("Citing…") : gt("Cite")}
               variant="primary"
               disabled={!image || !region || citing}
-              onPress={() => void cite()}
+              onPress={cite}
             />
           </View>
         </KeyboardAvoidingView>

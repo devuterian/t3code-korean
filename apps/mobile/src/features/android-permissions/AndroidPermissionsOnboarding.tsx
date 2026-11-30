@@ -206,30 +206,27 @@ function PermissionsScreen(props: {
   const [busy, setBusy] = useState(false);
   const allGranted = ANDROID_PERMISSION_IDS.every((id) => props.statuses[id] === "granted");
 
-  const request = async (id: AndroidPermissionId) => {
+  // `.finally()` instead of `try`/`finally`, which React Compiler cannot lower.
+  const request = (id: AndroidPermissionId) => {
     setBusy(true);
-    try {
+    return (async () => {
       await requestPermission(id, props.statuses[id]);
       await props.onRefresh();
-    } finally {
-      setBusy(false);
-    }
+    })().finally(() => setBusy(false));
   };
 
   // In-app dialogs first; the install setting leaves the app, so it goes last.
   // Permissions the user blocked need their own tap into system settings.
-  const requestAll = async () => {
+  const requestAll = () => {
     setBusy(true);
-    try {
+    return (async () => {
       let current: Statuses | null = props.statuses;
       for (const id of ANDROID_PERMISSION_IDS) {
         if (!current || current[id] !== "askable") continue;
         await requestPermission(id, current[id]);
         if (id !== "installPackages") current = await props.onRefresh();
       }
-    } finally {
-      setBusy(false);
-    }
+    })().finally(() => setBusy(false));
   };
 
   return (
