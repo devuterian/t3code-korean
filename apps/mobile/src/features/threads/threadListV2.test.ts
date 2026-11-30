@@ -388,16 +388,29 @@ describe("resolveThreadListV2SwipeActions", () => {
   });
 });
 
-describe("search lists ranked matches", () => {
+describe("search lists matches newest first", () => {
   const matchKey = (id: string) =>
     threadSearchMatchKey({ environmentId, threadId: ThreadId.make(id) });
 
-  it("lists matches by rank across shelves, then threads listed for their messages", () => {
+  it("lists every match by recent activity across shelves, whatever its rank", () => {
     const layout = buildThreadListV2Items({
       threads: [
-        makeThread({ id: ThreadId.make("notes"), title: "Deploy notes" }),
-        makeThread({ id: ThreadId.make("mentioned"), title: "Weekly notes" }),
-        makeThread({ id: ThreadId.make("exact"), title: "Deploy", settledOverride: "settled" }),
+        makeThread({
+          id: ThreadId.make("exact"),
+          title: "Deploy",
+          settledOverride: "settled",
+          latestUserMessageAt: "2026-06-01T09:00:00.000Z",
+        }),
+        makeThread({
+          id: ThreadId.make("mentioned"),
+          title: "Weekly notes",
+          latestUserMessageAt: "2026-06-03T09:00:00.000Z",
+        }),
+        makeThread({
+          id: ThreadId.make("notes"),
+          title: "Deploy notes",
+          latestUserMessageAt: "2026-06-02T09:00:00.000Z",
+        }),
       ],
       environmentId: null,
       searchQuery: "deploy",
@@ -405,13 +418,40 @@ describe("search lists ranked matches", () => {
       settledShelfExpanded: false,
       now: NOW,
     });
-    // The exact title leads even from a collapsed Settled shelf, and keeps its look.
+    // The exact title ranks first but is the oldest, so it comes last, keeping its look.
     expect(layout.items.map((item) => [item.thread.id, item.variant])).toEqual([
-      ["exact", "slim"],
-      ["notes", "card"],
       ["mentioned", "card"],
+      ["notes", "card"],
+      ["exact", "slim"],
     ]);
     expect([...layout.contentOnlyThreadKeys]).toEqual([matchKey("mentioned")]);
+  });
+
+  it("counts a run in progress as activity and keeps rank order between ties", () => {
+    const at = "2026-06-02T09:00:00.000Z";
+    const layout = buildThreadListV2Items({
+      threads: [
+        makeThread({ id: ThreadId.make("deploy"), title: "Deploy", latestUserMessageAt: at }),
+        makeThread({
+          id: ThreadId.make("deploy-notes"),
+          title: "Deploy notes",
+          latestUserMessageAt: at,
+        }),
+        makeThread({
+          id: ThreadId.make("deploy-old"),
+          title: "Deploy old",
+          latestUserMessageAt: "2026-05-01T09:00:00.000Z",
+        }),
+      ],
+      environmentId: null,
+      searchQuery: "deploy",
+      now: NOW,
+    });
+    expect(layout.items.map((item) => item.thread.id)).toEqual([
+      "deploy",
+      "deploy-notes",
+      "deploy-old",
+    ]);
   });
 });
 

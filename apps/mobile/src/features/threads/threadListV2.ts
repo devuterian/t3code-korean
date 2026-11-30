@@ -364,6 +364,19 @@ function parseTimestampMs(isoDate: string): number {
   return Number.isNaN(parsed) ? 0 : parsed;
 }
 
+/** Newest activity first. Ties keep the given order. */
+function sortThreadsByRecentActivity(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+): EnvironmentThreadShell[] {
+  return threads
+    .map((thread) => ({
+      thread,
+      activityMs: parseTimestampMs(resolveThreadActivityTimestamp(thread) ?? thread.createdAt),
+    }))
+    .sort((left, right) => right.activityMs - left.activityMs)
+    .map(({ thread }) => thread);
+}
+
 function sortThreadsForListV2<
   T extends {
     readonly id: string;
@@ -841,9 +854,9 @@ export function buildThreadListV2Items(input: {
   }
 
   if (rankedMatches !== null) {
-    // Searching lists every match by rank across shelves, as the palette and
-    // the web sidebar do, then threads listed for their messages in the
-    // server's order. Each row keeps its shelf's look.
+    // Searching lists every match across shelves, the most recently active
+    // first, so the list reads like it does outside search. The ranking only
+    // decides what matches. Each row keeps its shelf's look.
     const slim = new Set([...snoozed, ...settled]);
     const snoozedThreads = new Set(snoozed);
     const pinnedThreads = new Set(pinned);
@@ -857,7 +870,7 @@ export function buildThreadListV2Items(input: {
       const thread = contentOnlyThreadKeys.has(key) ? threadByKey.get(key) : undefined;
       return thread ? [thread] : [];
     });
-    const results = [...rankedMatches, ...contentOnly];
+    const results = sortThreadsByRecentActivity([...rankedMatches, ...contentOnly]);
     return {
       items: results.map((thread, index) => ({
         thread,
