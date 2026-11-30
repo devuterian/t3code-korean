@@ -2,7 +2,7 @@
 
 Brief for subagents resolving conflicts when an upstream nightly
 (`pingdotgg/t3code`) is merged into the Korean fork. The merge is already in
-progress in `/Users/marie/.t3/projects/t3code-korean`; you get a list of files.
+progress in `<project path>`; you get a list of files.
 
 ## Sides
 

@@ -1,12 +1,12 @@
 # Weekly upstream run (Korean fork)
 
-A scheduled T3 Code task runs this once a week on 마리리's main Mac. Follow it
-top to bottom. Talk to 마리리 in Korean (casual 반말, short), but write UI copy
+A scheduled T3 Code task runs this once a week on the maintainer's main Mac. Follow it
+top to bottom. Talk to the maintainer in Korean (casual 반말, short), but write UI copy
 in One UI 해요체 (see Copy below). Read `~/.agents/AGENTS.md` rules too: report
 progress, no `rm` (move to Trash), confirm before deleting big things.
 
-Paths: repo `/Users/marie/.t3/projects/t3code-korean`, Windows checkout
-`C:\Users\marie\src\t3code-korean-v3` on `ssh DESKTOP-BCUC43S` (PowerShell).
+Paths: repo `<project path>`, Windows checkout
+`C:\<user>\src\t3code-korean-v3` on `ssh <windows-host>` (PowerShell).
 Node 26 on the Mac: `source ~/.nvm/nvm.sh; nvm use 26.13.1; export PATH="$PWD/node_modules/.bin:$PATH"`.
 In zsh, write `"${TAG}:path"`, never `$TAG:path` (`:a`, `:r` are modifiers).
 
@@ -16,7 +16,7 @@ In zsh, write `"${TAG}:path"`, never `$TAG:path` (`:a`, `:r` are modifiers).
   heavy job runs (`pgrep -l aerender blender`), do not start. Say so and stop.
 - Free space: Mac internal over 15 GB, Windows `C:` over 8 GB. Otherwise stop
   and report.
-- `ssh -o ConnectTimeout=10 DESKTOP-BCUC43S 'echo ok'`. If Windows is off,
+- `ssh -o ConnectTimeout=10 <windows-host> 'echo ok'`. If Windows is off,
   build Windows on GitHub Actions instead (step 7) and say so in the report.
 - `ssh -o ConnectTimeout=10 instance-20260703-0538 'echo ok'` (Linux arm64
   build host, OCI). If it is down, release without the Linux archive and say so.
@@ -26,7 +26,7 @@ In zsh, write `"${TAG}:path"`, never `$TAG:path` (`:a`, `:r` are modifiers).
 ## 1. Find the new upstream nightly
 
 ```sh
-cd /Users/marie/.t3/projects/t3code-korean
+cd <project path>
 git status --porcelain            # must be empty; if not, stop and report
 git fetch origin
 TAG=$(gh release list -R pingdotgg/t3code --limit 20 --json tagName,isPrerelease \
@@ -84,8 +84,8 @@ script.
 
 ### Copy
 
-All Korean follows the marie-ux-writing skill
-(`~/.agents/skills/marie-ux-writing/SKILL.md`): Samsung One UI 해요체, nouns for
+All Korean follows the UX-writing skill
+(`<skills dir>/ux-writing/SKILL.md`): Samsung One UI 해요체, nouns for
 titles/statuses, short verbs for buttons, `~해요` for descriptions and errors,
 `~할까요?` for confirmations, no 합쇼체, no `~해 주세요`, no `!`. Glossary:
 thread 스레드, project 프로젝트, worktree 워크트리, environment 환경,
@@ -109,12 +109,12 @@ Base = upstream tag's `x.y.z` (`v0.1.7-nightly.…` → `0.1.7`). Version =
 
 ## 7. Build
 
-Mac (signing material in `~/.config/marierie/codesign.env`, identity
-`marierie Local Code Signing` in keychain `marierie-codesign`; `.env` with the
+Mac (signing material in `<config dir>/codesign.env`, identity
+`<local code-signing identity>` in keychain `<codesign keychain>`; `.env` with the
 public T3 Connect ids is in the repo root and gitignored). Every file in the
 app must carry that one certificate: a release signed with another one makes
 macOS treat the app as a new app and ask for every privacy permission again.
-Pass the login keychain password (passage `mac/16mariebook-admin`) so the
+Pass the login keychain password (your password manager) so the
 installed app reads its `t3code Safe Storage` keychain item after the update
 without a prompt:
 
@@ -129,7 +129,7 @@ build with `T3K_MAC_TARGET=zip`: installed apps update from the zip, and the dmg
 can be added to the release after a reboot.
 
 Never keep a second copy of the app (a renamed old build, a mounted dmg) on
-this Mac: both share the `com.marierie.t3code-korean` bundle id, so macOS
+this Mac: both share the fork's bundle id, so macOS
 keeps showing permission prompts under the other copy's name.
 
 Smoke test the built app without touching the live install: unzip the
@@ -147,10 +147,10 @@ Windows (no push needed yet; ship the commits as a bundle):
 
 ```sh
 git bundle create /tmp/t3k.bundle "origin/$(git branch --show-current)..HEAD"   # or <last pushed tag>..HEAD
-scp /tmp/t3k.bundle DESKTOP-BCUC43S:C:/Users/marie/src/t3k.bundle
-ssh DESKTOP-BCUC43S 'cd C:\Users\marie\src\t3code-korean-v3; git fetch ..\t3k.bundle <branch>:<branch>-new; git checkout <branch>-new'
-ssh DESKTOP-BCUC43S 'cd C:\Users\marie\src\t3code-korean-v3; $env:PATH="$PWD\node_modules\.bin;$env:USERPROFILE\.cargo\bin;$env:PATH"; $env:CI="true"; vp i; powershell -ExecutionPolicy Bypass -File scripts\korean-release-win.ps1 <VERSION> release-<VERSION>-win'
-scp "DESKTOP-BCUC43S:C:/Users/marie/src/t3code-korean-v3/release-<VERSION>-win/<file>" <local dir>   # one file per scp
+scp /tmp/t3k.bundle <windows-host>:C:/<user>/src/t3k.bundle
+ssh <windows-host> 'cd C:\<user>\src\t3code-korean-v3; git fetch ..\t3k.bundle <branch>:<branch>-new; git checkout <branch>-new'
+ssh <windows-host> 'cd C:\<user>\src\t3code-korean-v3; $env:PATH="$PWD\node_modules\.bin;$env:USERPROFILE\.cargo\bin;$env:PATH"; $env:CI="true"; vp i; powershell -ExecutionPolicy Bypass -File scripts\korean-release-win.ps1 <VERSION> release-<VERSION>-win'
+scp "<windows-host>:C:/<user>/src/t3code-korean-v3/release-<VERSION>-win/<file>" <local dir>   # one file per scp
 ```
 
 The Windows PC has no Python since upstream v0.1.12 started requiring it for
@@ -178,7 +178,7 @@ bash scripts/korean-release-android.sh "$VERSION" "$PWD/release-$VERSION" > /tmp
 It writes `release-$VERSION/T3-Code-Korean-$VERSION-android-arm64.apk`, signed with
 the pinned key that installed phones accept.
 
-Linux arm64 CLI archive (the server 마리리's Galaxy Z Flip5 runs under Termux
+Linux arm64 CLI archive (the server the maintainer's Galaxy Z Flip5 runs under Termux
 proot Debian; built on the OCI arm64 host in an Ubuntu 24.04 container, because
 Linux arm64 single executables cannot be cross-built):
 
@@ -196,7 +196,7 @@ Mac arm64 CLI archive (a T3 server for Macs without the app), after the Mac app:
 Its SHA256SUMS lists only the darwin archive; upload one SHA256SUMS that
 concatenates the Linux arm64 and darwin files.
 
-Linux x64 AppImage (the desktop app on 마리리's Surface Pro 9, Fedora): it is
+Linux x64 AppImage (the desktop app on the maintainer's Surface Pro 9, Fedora): it is
 built on a GitHub runner, so it needs the commit on `origin`. Run it at the
 start of step 8, right after pushing the branch. The workflow file lives on
 `main`, so dispatch it from `main` and pass the release commit as `ref`:
@@ -235,23 +235,23 @@ its SHA-256 in the release notes and the report: the Z Flip5 server installs it
 by hand into `<T3 home>/runtime/versions/<version>`. If the Android build fails,
 release Mac and Windows anyway and say so in the report.
 
-## 9. Replace the Z Flip5 server
+## 9. Replace the phone server
 
-마리리's Galaxy Z Flip5 runs the Linux arm64 archive as a T3 server (Termux,
+the maintainer's Galaxy Z Flip5 runs the Linux arm64 archive as a T3 server (Termux,
 proot Debian, `t3 serve --lan`), reached by the Mac app at
-`z-flip5.tail.lost.plus:3773`. Move it to the release you just published.
-`ssh z-flip5` (port 8022, the alias sits above the fleet block in
+`<phone-host>:3773`. Move it to the release you just published.
+`ssh <phone-alias>` (port 8022, the alias sits above the fleet block in
 `~/.ssh/config`) lands in Termux, not in Debian. The Debian root is
 `$R=/data/data/com.termux/files/usr/var/lib/proot-distro/containers/debian/rootfs`.
 
-1. `ssh -o ConnectTimeout=10 z-flip5 true`. If it fails, skip this step and
+1. `ssh -o ConnectTimeout=10 <phone-alias> true`. If it fails, skip this step and
    report "폰 꺼짐/오프라인".
 2. On the Mac, download the archive and checksums with gh (github.com's direct
    release URLs returned 504 on 2026-11-08, so the phone does not curl them):
    `gh release download "v$VERSION" -R devuterian/t3code-korean -p "t3-$VERSION-linux-arm64.tar.gz" -p SHA256SUMS -D <tmp>`,
    then `(cd <tmp> && shasum -a 256 -c SHA256SUMS)`.
 3. Note the old version (`readlink $R/root/.local/bin/t3`), then
-   `scp` both files to `z-flip5:$R/root/t3dl/` (`/root/t3dl` inside Debian).
+   `scp` both files to `<phone-alias>:$R/root/t3dl/` (`/root/t3dl` inside Debian).
 4. On the phone: `pkill -f "[.]local/bin/t3 serve"`, then in
    `proot-distro login debian -- bash -c '...'`:
    - `cd /root/t3dl && sha256sum -c SHA256SUMS`
@@ -265,8 +265,8 @@ proot Debian, `t3 serve --lan`), reached by the Mac app at
    carries the hostname shim (`LD_PRELOAD`) and `PATH` the server needs.
 
 5. After 30 seconds,
-   `curl -s http://z-flip5.tail.lost.plus:3773/.well-known/t3/environment`
-   must show `"label":"z-flip5"` and `"serverVersion":"$VERSION"`. If not,
+   `curl -s http://<phone-host>:3773/.well-known/t3/environment`
+   must show `"label":"<phone-label>"` and `"serverVersion":"$VERSION"`. If not,
    point the link back at the old version, restart, and report the failure.
 6. Clean up on the phone with Debian's trash-cli, never `rm` (`trash-list`
    and `trash-rm` print /proc permission errors but still do the work):
@@ -285,7 +285,7 @@ gh pr list -R pingdotgg/t3code --state open --limit 300 \
 Score = reactions × 3 + comments. Skip drafts, PRs already in
 [upstream-prs.json](upstream-prs.json), giant redesigns (over about 3,000 changed
 lines), and anything mobile-iOS-only. Read the top ~15 bodies and pick up to 8
-that help 마리리 (Mac/Windows/Android desktop use, fixes, performance, small
+that help the maintainer (Mac/Windows/Android desktop use, fixes, performance, small
 features). Ask in Korean, numbered, with one line each on what it does and
 **(추천)** on the ones worth taking:
 
@@ -297,7 +297,7 @@ features). Ask in Korean, numbered, with one line each on what it does and
 ```
 
 Record every asked PR in `upstream-prs.json` with `"decision": "pending"` and
-commit it. When 마리리 answers, set `yes`/`no`; for `yes`, fetch
+commit it. When the maintainer answers, set `yes`/`no`; for `yes`, fetch
 `pull/<n>/head` from upstream, cherry-pick or merge the PR's commits, translate
 its strings (step 4), and ship it as the next `-ko.<n>` (steps 5-9). A `pending`
 PR that was answered `c` is asked again next week; `no` is never asked again.
