@@ -53,6 +53,16 @@ interface ChatShortcutsInput {
   readonly fallback: (command: KeybindingCommand) => ChatShortcutHandler | undefined;
 }
 
+const POPUP_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
+function escapeBelongsToPopup(target: EventTarget | null) {
+  if (target instanceof Element && target.closest(POPUP_SELECTOR)) return true;
+  // A modal can leave focus on the body after a click on non-focusable content.
+  return (
+    document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]') !== null
+  );
+}
+
 /**
  * The chat's window keyboard shortcuts, plus Escape closing thread find.
  * Listeners attach once; the effect events read the latest input, so handlers
@@ -71,6 +81,9 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
       return;
     }
     if (input.threadFindActive && event.key === "Escape") return;
+    // Escape belongs to an open dialog or menu. Their own listeners run after this capture
+    // listener, so a chat command bound to Escape (such as Stop) would otherwise beat them.
+    if (event.key === "Escape" && escapeBelongsToPopup(event.target)) return;
     if (isTerminalCloseConfirmPending() && preventTerminalCloseShortcut(event, keybindings)) {
       event.stopPropagation();
       return;

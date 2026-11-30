@@ -64,6 +64,7 @@ function Chat(props: {
   composerKeys: string[];
   launcher?: { keys: string; received: string[] };
   stops?: string[];
+  stopKey?: string;
   finds?: string[];
   scriptKeybindings?: ResolvedKeybindingsConfig;
   scriptsRan?: string[];
@@ -77,7 +78,7 @@ function Chat(props: {
             {
               command: "thread.stop" as const,
               shortcut: {
-                key: "a",
+                key: props.stopKey ?? "a",
                 metaKey: false,
                 ctrlKey: false,
                 shiftKey: false,
@@ -478,4 +479,35 @@ it("leaves project-script shortcuts alone inside a keybinding capture field", as
   await userEvent.click(screen.getByRole("button", { name: "Outside" }));
   await userEvent.keyboard("{Control>}{Shift>}Y{/Shift}{/Control}");
   expect(scriptsRan).toEqual(["script.build.run"]);
+});
+
+it("leaves Escape to an open dialog instead of stopping the thread", async () => {
+  const stops: string[] = [];
+  const dialogEscapes: string[] = [];
+  await using screen = await render(
+    <>
+      <Chat composerKeys={[]} stops={stops} stopKey="escape" />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Image preview"
+        onKeyDown={(event) => {
+          if (event.key === "Escape") dialogEscapes.push("dialog");
+        }}
+      >
+        <button type="button" ref={focusOnMount}>
+          Close
+        </button>
+      </div>
+    </>,
+    options,
+  );
+
+  await userEvent.keyboard("{Escape}");
+  expect(stops).toEqual([]);
+  expect(dialogEscapes).toEqual(["dialog"]);
+
+  await screen.rerender(<Chat composerKeys={[]} stops={stops} stopKey="escape" />);
+  await userEvent.keyboard("{Escape}");
+  expect(stops).toEqual(["stop"]);
 });
