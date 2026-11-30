@@ -1,7 +1,10 @@
 import { copySnapshot } from "./copySnapshot";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
-import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
+import {
+  citationCommentLanded,
+  insertAttachmentReferencesForDraft,
+} from "./composerAttachmentReferences";
 import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
@@ -374,7 +377,8 @@ export interface ChatComposerHandle {
   /**
    * Attach a cropped image region with its chip at the caret, followed by the comment as prose.
    * The draft is held while `crop` runs, so a send or stash waits for the citation.
-   * Resolves false when the composer cannot take text or refuses the attachment.
+   * Resolves false when the composer cannot take text or refuses the attachment, and rejects when
+   * the chip landed but its comment did not.
    */
   citeImageRegion: (crop: () => Promise<File>, comment: string) => Promise<boolean>;
   replyToResponse: (response: ResponseContextRecord) => boolean;
@@ -3614,7 +3618,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         const draftKey = attachmentTargetKey;
         pendingDraftWork.begin(draftKey);
         try {
-          return await addComposerAttachments([await crop()], { citationComment: comment });
+          const image = await crop();
+          const promptBefore = promptRef.current;
+          const cited = await addComposerAttachments([image], { citationComment: comment });
+          // The caller keeps its comment box open on a throw, so the words are never lost.
+          if (cited && !citationCommentLanded(promptBefore, promptRef.current, comment)) {
+            throw new Error(
+              gt("Your comment is still in the box. Cite the region again to retry."),
+            );
+          }
+          return cited;
         } finally {
           pendingDraftWork.end(draftKey);
         }

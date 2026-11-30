@@ -8,8 +8,14 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { imageContextReference } from "../../lib/composerContextRecords";
-import { ensureInlineContextReferences } from "../../lib/composerContextReferences";
-import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
+import {
+  ensureInlineContextReferences,
+  formatInlineContextReference,
+} from "../../lib/composerContextReferences";
+import {
+  citationCommentLanded,
+  insertAttachmentReferencesForDraft,
+} from "./composerAttachmentReferences";
 
 afterEach(() => {
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
@@ -82,4 +88,28 @@ describe("async attachment references", () => {
       expect(insertReferences).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("citationCommentLanded", () => {
+  const chip = formatInlineContextReference({
+    kind: "image",
+    contextId: "image_point",
+    label: "point.png",
+  });
+  const comment = "[x 34%, y 52%] 이 버튼 색 바꿔줘";
+
+  it("notices a chip that arrived without its comment", () => {
+    expect(citationCommentLanded("", `${chip} `, comment)).toBe(false);
+    expect(citationCommentLanded(`첫째 ${chip} `, `첫째 ${chip} ${chip} `, comment)).toBe(false);
+  });
+
+  it("accepts a comment that followed its chip, however the editor spaced it", () => {
+    expect(citationCommentLanded("", `${chip} ${comment} `, comment)).toBe(true);
+    expect(citationCommentLanded("앞 글", `앞 글 ${chip}\n${comment}`, comment)).toBe(true);
+  });
+
+  it("has nothing to lose when a region is cited without a comment", () => {
+    expect(citationCommentLanded("", `${chip} `, "")).toBe(true);
+    expect(citationCommentLanded("", `${chip} `, "  \n")).toBe(true);
+  });
 });
