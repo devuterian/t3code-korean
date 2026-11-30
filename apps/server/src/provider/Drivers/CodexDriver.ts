@@ -410,6 +410,7 @@ export const CodexDriver: ProviderDriver<
               environment: runtime.environment,
             }),
           ),
+          Effect.scoped,
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
         );
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);

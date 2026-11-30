@@ -93,6 +93,8 @@ import * as ProjectionStore from "./ProjectionStore.ts";
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // Without native resume, a released session comes back as a summary of the thread, so it stays longer.
 const NO_NATIVE_RESUME_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+// Korean fork: unreadable settings fall back to the setting's own default.
+const UNREADABLE_SETTINGS_IDLE_TIMEOUT_MINUTES = 30;
 const DEFAULT_MAX_IDLE_PIN_MS = 4 * 60 * 60 * 1000;
 const RELEASE_SCOPE_CLOSE_TIMEOUT_MS = 30 * 1000;
 /** Past adapters' own 10 s stop fallbacks, so they settle first when the provider answers at all. */
@@ -679,7 +681,7 @@ export const layerWithOptions = (
                 Effect.catchCause((cause) =>
                   Effect.logWarning("orchestration-v2.driver-session.idle-settings-unavailable", {
                     cause,
-                  }).pipe(Effect.as(fallbackMs / 60_000)),
+                  }).pipe(Effect.as(UNREADABLE_SETTINGS_IDLE_TIMEOUT_MINUTES)),
                 ),
               );
               const elapsed = (yield* Clock.currentTimeMillis) - startedAt;

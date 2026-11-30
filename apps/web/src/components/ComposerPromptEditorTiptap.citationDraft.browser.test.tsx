@@ -76,14 +76,12 @@ function Composer({
   initialPrompt = promptBefore,
   disabled = false,
   send = "clears",
-  initialPrompt = promptBefore,
 }: {
   question: boolean;
   initialPrompt?: string;
   editorRef: React.RefObject<ComposerPromptEditorHandle | null>;
   disabled?: boolean;
   send?: "clears" | "blocked" | "refusedLater";
-  initialPrompt?: string;
 }) {
   const [prompt, setPrompt] = useState(initialPrompt);
   const [answer, setAnswer] = useState("");

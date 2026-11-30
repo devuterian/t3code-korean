@@ -1254,6 +1254,7 @@ describe("pools", () => {
             key: `pooled-${index}`,
             driver: claude,
             displayName: `Pooled ${index}`,
+            instances: [],
             email: undefined,
             plan: undefined,
             accentColor: undefined,

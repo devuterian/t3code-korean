@@ -2960,7 +2960,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !speechInput.freezesEditor;
   // Live refusal state, for a citation whose crop finishes preparing after the composer changed.
   const composerRefusesTextRef = useRef(!canInsertComposerText);
-  // oxlint-disable-next-line react/refs -- a citation crop that finishes later reads the latest value.
   composerRefusesTextRef.current = !canInsertComposerText;
 
   const insertComposerText = (

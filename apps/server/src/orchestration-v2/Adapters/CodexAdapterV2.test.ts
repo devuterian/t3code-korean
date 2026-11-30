@@ -5933,7 +5933,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                   params: {
                     threadId: nativeThreadId,
                     cursor: null,
-                    limit: 1,
+                    limit: 2,
                     sortDirection: "desc",
                     itemsView: "summary",
                   },
@@ -5947,6 +5947,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                   result: {
                     data: [
                       { id: "native-turn-second", items: [], status: "completed", error: null },
+                      { id: "native-turn-first", items: [], status: "completed", error: null },
                     ],
                     nextCursor: null,
                   },

@@ -3,7 +3,7 @@ import { AsyncResult } from "effect/reactivity";
 
 import { useGT } from "gt-react-native";
 
-import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import { SettingsRow } from "../settings/components/SettingsRow";
 import {

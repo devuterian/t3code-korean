@@ -515,7 +515,10 @@ export const makeCliproxyApi = Effect.gen(function* () {
             message:
               Result.isFailure(result) && isHubProviderRateLimitedError(result.failure)
                 ? result.failure.message
-                : "The hub could not read this account's usage.",
+                : // Source-error details are already credential-free (status codes only).
+                  Result.isFailure(result) && isUsageLimitSourceError(result.failure)
+                  ? result.failure.detail
+                  : "The hub could not read this account's usage.",
           };
         }
         // A slow failed probe can cross the retention boundary.

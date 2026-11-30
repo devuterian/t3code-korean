@@ -2,7 +2,7 @@ import { isInSideChatPane } from "~/lib/sideChatPane";
 import { getClientSettings } from "~/hooks/useSettings";
 
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import { readPastedComposerContext } from "../composerInlineTokenPaste";
+import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 
@@ -164,7 +164,8 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
 
 export function pasteTextToFocusComposer(event: ClipboardEvent): string | null {
   if (!event.clipboardData || event.clipboardData.files.length > 0) return null;
-  const hasContext = (readPastedComposerContext(event.clipboardData)?.records.length ?? 0) > 0;
+  const hasContext =
+    (readPastedComposerClipboard(event.clipboardData).context?.records.length ?? 0) > 0;
   const text = event.clipboardData.getData("text/plain");
   if (!shouldRedirectInputToComposer(event)) return null;
   if (!hasContext && text.length > 0 && citeSelectionInput(event, text)) return null;

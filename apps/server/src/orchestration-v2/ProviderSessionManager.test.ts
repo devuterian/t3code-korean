@@ -25,7 +25,6 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-  ServerSettingsError,
   type ThreadToolOverrides,
   type McpServerProjectOverrides,
   type ServerSettings as ServerSettingsType,

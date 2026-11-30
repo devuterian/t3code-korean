@@ -200,15 +200,6 @@ function MacPermissionsOnboardingDialog({
 
   // "Allow all": ask for each missing permission in order. System prompts
   // resolve on their own; Settings panes wait for the grant or "Next".
-  const advance = useEffectEvent(async (asked: ReadonlySet<MacPermissionId>) => {
-    if (advancing.current) return;
-    advancing.current = true;
-    try {
-      await advanceFrom(asked);
-    } finally {
-      advancing.current = false;
-    }
-  });
   const advanceFrom = async (asked: ReadonlySet<MacPermissionId>): Promise<void> => {
     const fresh = (await window.desktopBridge?.getMacPermissions?.().catch(() => null)) ?? statuses;
     const current = nextMacPermissionToRequest(
@@ -224,6 +215,15 @@ function MacPermissionsOnboardingDialog({
     await request(current);
     if (!SETTINGS_PANE_PERMISSIONS.has(current)) await advanceFrom(nextAsked);
   };
+  const advance = useEffectEvent(async (asked: ReadonlySet<MacPermissionId>) => {
+    if (advancing.current) return;
+    advancing.current = true;
+    try {
+      await advanceFrom(asked);
+    } finally {
+      advancing.current = false;
+    }
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Advances the permission walk when macOS reports a grant.
   useEffect(() => {

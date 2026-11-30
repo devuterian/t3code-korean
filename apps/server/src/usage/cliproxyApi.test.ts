@@ -428,18 +428,18 @@ describe("CLIProxyAPI built-in management API", () => {
           },
         });
         const api = yield* test.api;
-        const [initial] = yield* api.readAccounts(config);
+        const [initial] = (yield* api.readAccounts(config)).accounts;
         expect(initial?.usageLimits.windows[0]?.usedPercent).toBe(10);
         limited = true;
         for (const minutes of [1, 2, 4, 8]) {
           const previousProbes = probes;
           yield* TestClock.adjust(minutes * 60_000 - 1);
-          expect((yield* api.readAccounts(config))[0]?.usageLimits).toMatchObject(
+          expect((yield* api.readAccounts(config)).accounts[0]?.usageLimits).toMatchObject(
             initial!.usageLimits,
           );
           expect(probes).toBe(previousProbes);
           yield* TestClock.adjust(1);
-          const [account] = yield* api.readAccounts(config);
+          const [account] = (yield* api.readAccounts(config)).accounts;
           expect(probes).toBe(previousProbes + 1);
           if (minutes < 8) {
             expect(account?.usageLimits).toMatchObject(initial!.usageLimits);
@@ -454,14 +454,18 @@ describe("CLIProxyAPI built-in management API", () => {
         }
         limited = false;
         yield* TestClock.adjust(8 * 60_000 - 1);
-        expect((yield* api.readAccounts(config))[0]?.usageLimits.unavailable?.message).toContain(
-          "rate limiting",
-        );
+        expect(
+          (yield* api.readAccounts(config)).accounts[0]?.usageLimits.unavailable?.message,
+        ).toContain("rate limiting");
         expect(probes).toBe(5);
         yield* TestClock.adjust(1);
-        expect((yield* api.readAccounts(config))[0]?.usageLimits.windows[0]?.usedPercent).toBe(60);
+        expect(
+          (yield* api.readAccounts(config)).accounts[0]?.usageLimits.windows[0]?.usedPercent,
+        ).toBe(60);
         yield* TestClock.adjust("1 minute");
-        expect((yield* api.readAccounts(config))[0]?.usageLimits.windows[0]?.usedPercent).toBe(70);
+        expect(
+          (yield* api.readAccounts(config)).accounts[0]?.usageLimits.windows[0]?.usedPercent,
+        ).toBe(70);
       }),
   );
 
@@ -486,7 +490,7 @@ describe("CLIProxyAPI built-in management API", () => {
         },
       });
       const api = yield* test.api;
-      const baseline = yield* api.readAccounts(config);
+      const baseline = (yield* api.readAccounts(config)).accounts;
       const identities = [
         { url: "http://other-hub.test:8317", account: original },
         { url: config.url, account: { ...original, id: "replacement.json" } },
@@ -499,7 +503,7 @@ describe("CLIProxyAPI built-in management API", () => {
       ];
       for (const [index, identity] of identities.entries()) {
         listed[0] = identity.account;
-        const [account] = yield* api.readAccounts({ ...config, url: identity.url });
+        const [account] = (yield* api.readAccounts({ ...config, url: identity.url })).accounts;
         expect(account).toMatchObject({
           id: identity.account.id,
           email: identity.account.email,
@@ -509,7 +513,7 @@ describe("CLIProxyAPI built-in management API", () => {
         expect(account?.usageLimits.windows[0]?.usedPercent).toBe((index + 2) * 10);
       }
       listed[0] = original;
-      expect(yield* api.readAccounts(config)).toEqual(baseline);
+      expect((yield* api.readAccounts(config)).accounts).toEqual(baseline);
       expect(probes).toBe(6);
     }),
   );
@@ -544,15 +548,20 @@ describe("CLIProxyAPI built-in management API", () => {
         const second = yield* Effect.forkChild(api.readAccounts(config), {
           startImmediately: true,
         });
-        const [other] = yield* api.readAccounts({ ...config, url: "http://other-hub.test:8317" });
+        const [other] = (yield* api.readAccounts({ ...config, url: "http://other-hub.test:8317" }))
+          .accounts;
         expect(other?.usageLimits.windows[0]?.usedPercent).toBe(20);
         const redeem = yield* Effect.forkChild(api.consume(config, "first.json", "credit"));
         yield* Deferred.await(spent);
         yield* Deferred.succeed(release, undefined);
-        expect((yield* Fiber.join(first))[0]?.usageLimits.windows[0]?.usedPercent).toBe(10);
-        expect((yield* Fiber.join(second))[0]?.usageLimits.windows[0]?.usedPercent).toBe(10);
+        expect((yield* Fiber.join(first)).accounts[0]?.usageLimits.windows[0]?.usedPercent).toBe(
+          10,
+        );
+        expect((yield* Fiber.join(second)).accounts[0]?.usageLimits.windows[0]?.usedPercent).toBe(
+          10,
+        );
         expect((yield* Fiber.join(redeem)).outcome).toBe("reset");
-        const [fresh] = yield* api.readAccounts(config);
+        const [fresh] = (yield* api.readAccounts(config)).accounts;
         expect(fresh?.usageLimits.windows[0]?.usedPercent).toBe(30);
         expect(probes).toBe(3);
       }),
@@ -581,23 +590,23 @@ describe("CLIProxyAPI built-in management API", () => {
         const api = yield* test.api;
         const usageProbes = () =>
           test.requests.filter((request) => request.body?.url?.endsWith("/wham/usage")).length;
-        const initial = yield* api.readAccounts(config);
+        const initial = (yield* api.readAccounts(config)).accounts;
         limited = true;
         yield* TestClock.adjust("1 minute");
-        expect(yield* api.readAccounts(config)).toMatchObject(initial);
+        expect((yield* api.readAccounts(config)).accounts).toMatchObject(initial);
         expect(usageProbes()).toBe(4);
         expect((yield* Effect.flip(api.consume(config, "first.json", "credit"))).detail).toContain(
           "rate limiting",
         );
         yield* TestClock.adjust("1 minute");
-        expect(yield* api.readAccounts(config)).toMatchObject(initial);
+        expect((yield* api.readAccounts(config)).accounts).toMatchObject(initial);
         expect(usageProbes()).toBe(4);
 
         resetStatus = 200;
         limited = false;
         percent = 0;
         expect((yield* api.consume(config, "first.json", "credit")).outcome).toBe("reset");
-        const afterReset = yield* api.readAccounts(config);
+        const afterReset = (yield* api.readAccounts(config)).accounts;
         expect(afterReset.map((account) => account.usageLimits.windows[0]?.usedPercent)).toEqual([
           0, 12,
         ]);
@@ -608,7 +617,7 @@ describe("CLIProxyAPI built-in management API", () => {
         expect((yield* Effect.result(api.consume(config, "first.json", "next-credit")))._tag).toBe(
           "Failure",
         );
-        const afterFailure = yield* api.readAccounts(config);
+        const afterFailure = (yield* api.readAccounts(config)).accounts;
         expect(afterFailure[0]?.usageLimits.windows).toEqual([]);
         expect(afterFailure[0]?.usageLimits.unavailable?.message).toContain("rate limiting");
         expect(afterFailure[1]).toMatchObject(initial[1]!);
