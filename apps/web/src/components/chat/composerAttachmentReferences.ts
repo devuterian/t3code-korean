@@ -6,6 +6,7 @@ import {
 import {
   type ComposerContextReference,
   ensureInlineContextReferences,
+  stripInlineContextReferences,
 } from "../../lib/composerContextReferences";
 
 export function insertAttachmentReferencesForDraft(input: {
@@ -22,4 +23,14 @@ export function insertAttachmentReferencesForDraft(input: {
     return true;
   }
   return input.insertReferences();
+}
+
+/** A cited region's comment is words beside its chip, so the prompt must have gained some. */
+export function citationCommentLanded(
+  promptBefore: string,
+  promptAfter: string,
+  comment: string,
+): boolean {
+  const words = (prompt: string) => stripInlineContextReferences(prompt).replace(/\s+/g, "").length;
+  return comment.trim().length === 0 || words(promptAfter) > words(promptBefore);
 }
