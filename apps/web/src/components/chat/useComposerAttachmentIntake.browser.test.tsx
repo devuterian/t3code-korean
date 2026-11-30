@@ -27,6 +27,8 @@ import {
   getPreparingComposerImages,
   useSubmitAfterPreparingImages,
 } from "./preparingComposerImages";
+import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
+import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
 import { useComposerAttachmentIntake } from "./useComposerAttachmentIntake";
 
 const compression = vi.hoisted(() => ({ prepare: vi.fn() }));
@@ -404,3 +406,73 @@ it.each(["thread", "session"] as const)(
     expect(restored?.images).toEqual([]);
   },
 );
+
+// A pending insertion places only the chips. A cited point's comment (and its position label)
+// must take the text path instead, or the message is sent with chips and no words.
+it.each([
+  { name: "a pasted image", citationComment: undefined },
+  { name: "a cited point", citationComment: "[x 34%, y 52%] 여기 간격이 너무 좁아요" },
+])("$name hands the editor's pending insertion only when no comment follows", async (scenario) => {
+  const target = DraftId.make("intake-citation-comment");
+  const store = useComposerDraftStore.getState();
+  using _draft = { [Symbol.dispose]: () => store.clearComposerContent(target) };
+  compression.prepare.mockReset().mockImplementation(compress);
+  const pending: ComposerAttachmentInsertion = { insert: vi.fn(() => true), dispose: vi.fn() };
+  const insertAttachmentReferences = vi.fn<IntakeInput["insertAttachmentReferences"]>(() => true);
+  const input = {
+    activeThreadId: ThreadId.make("thread"),
+    activePendingProgress: null,
+    activePendingIsResponding: false,
+    pendingUserInputs: [],
+    supportsQuestionAttachments: false,
+    isLiteralPendingAnswer: false,
+    projectSelectionRequired: false,
+    questionAttachmentTarget: null,
+    attachmentTargetKey: target,
+    attachmentTargetKeyRef: { current: target },
+    composerRefusesTextRef: { current: false },
+    fileStagingLimit: null,
+    promptRef: { current: "Compare these screenshots" },
+    composerImagesRef: { current: [] },
+    composerFilesRef: { current: [] },
+    composerEditorRef: {
+      current: {
+        captureAttachmentInsertion: () => pending,
+      } as ComposerPromptEditorHandle,
+    },
+    isRevertingCheckpointRef: { current: false },
+    setThreadError: () => {},
+    countReservedAttachments: () => 0,
+    addComposerImage: (image) => store.addImages(target, [image]),
+    addComposerImagesToDraft: (images) => store.addImages(target, images),
+    addComposerFilesToDraft: () => [],
+    removeComposerImageFromDraft: () => {},
+    insertAttachmentReferences,
+  } satisfies IntakeInput;
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={input}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+
+  await act(() =>
+    intake.addComposerAttachments(
+      [pastedImage()],
+      scenario.citationComment === undefined
+        ? undefined
+        : { citationComment: scenario.citationComment },
+    ),
+  );
+
+  expect(insertAttachmentReferences).toHaveBeenCalledOnce();
+  const options = insertAttachmentReferences.mock.calls[0]![1];
+  if (scenario.citationComment === undefined) {
+    expect(options).toEqual({ pendingInsertion: pending });
+  } else {
+    expect(options).toEqual({ trailingText: scenario.citationComment, focusEditor: false });
+  }
+});
