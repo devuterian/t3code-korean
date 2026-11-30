@@ -114,7 +114,10 @@ WORK="$(mktemp -d /tmp/t3k-darwin-arm64.XXXXXX)"
 # The version bump rewrites package.json files; put them back, trash temp dirs
 # (never rm) and lock the keychain again.
 cleanup() {
-  git -C "$REPO_ROOT" checkout -q -- . || true
+  # Only the four manifests update-release-package-versions.ts rewrites; never `-- .`,
+  # which would also discard edits made while the build ran.
+  git -C "$REPO_ROOT" checkout -q -- apps/server/package.json apps/desktop/package.json \
+    apps/web/package.json packages/contracts/package.json || true
   security lock-keychain "$T3CODE_MAC_SIGN_KEYCHAIN" || true
   mv "$WORK" "$HOME/.Trash/$(basename "$WORK")" 2>/dev/null || true
 }
