@@ -301,9 +301,11 @@ export function useComposerAttachmentIntake(input: {
     const compressed: { id: string; file: File }[] = [];
     // Keyed by image so a failure whose tile was removed (even mid-compression) is not reported.
     const compressionErrors = new Map<string, string>();
-    const pendingInsertion = imageAttachmentsGetChips
-      ? composerEditorRef.current?.captureAttachmentInsertion()
-      : undefined;
+    // A pending insertion places only the chips, so a citation's comment would be dropped.
+    const pendingInsertion =
+      imageAttachmentsGetChips && options?.citationComment === undefined
+        ? composerEditorRef.current?.captureAttachmentInsertion()
+        : undefined;
     for (const image of preparingImages) {
       const { id, file } = image;
       const movedThread = movedPreparingImageThread(image);
