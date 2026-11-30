@@ -42,12 +42,12 @@ const access = async (path: string, mode: number) => {
 };
 
 /** The errno error of `access(path, mode)`, or undefined when it passes. */
-const check = (directory: string, path: string, mode: number) => {
+const checkAccess = (directory: string, path: string, mode: number) => {
   // Concurrent commands often use the same cwd and executable. Share only the
   // outstanding check, never a completed result (the filesystem can change).
   const key = JSON.stringify([directory, path, mode]);
   const pending = pendingChecks.get(key);
-  if (pending !== undefined) return Effect.promise(() => pending);
+  if (pending !== undefined) return pending;
   const result = (directoryTails.get(directory) ?? Promise.resolve()).then(() =>
     access(path, mode),
   );
@@ -57,8 +57,10 @@ const check = (directory: string, path: string, mode: number) => {
     if (pendingChecks.get(key) === result) pendingChecks.delete(key);
     if (directoryTails.get(directory) === result) directoryTails.delete(directory);
   });
-  return Effect.promise(() => result);
+  return result;
 };
+const check = (directory: string, path: string, mode: number) =>
+  Effect.promise(() => checkAccess(directory, path, mode));
 
 // The PATH the child searches, from the environment Effect's Node spawner gives it.
 const childPath = ({ env, extendEnv }: ChildProcess.CommandOptions) => {
