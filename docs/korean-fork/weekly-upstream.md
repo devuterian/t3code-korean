@@ -39,8 +39,9 @@ Otherwise `git fetch upstream "refs/tags/${TAG}:refs/tags/${TAG}" --no-tags`.
 
 ## 2. Merge
 
-Work on the current fork branch (`git branch --show-current`, `korean-v5` at the
-time of writing). `git merge --no-ff --no-commit "${TAG}"`.
+Work on `korean`, the fork's only long-lived branch and the GitHub default branch.
+A fix is committed there once and never copied between branches; release numbers
+live in `v*-ko.N` tags, not in branch names. `git merge --no-ff --no-commit "${TAG}"`.
 
 If there are conflicts, list them (`git diff --name-only --diff-filter=U`) and
 resolve them with Sonnet subagents, about 40 files each, using
@@ -201,10 +202,10 @@ concatenates the Linux arm64 and darwin files.
 Linux x64 AppImage (the desktop app on the maintainer's Surface Pro 9, Fedora): it is
 built on a GitHub runner, so it needs the commit on `origin`. Run it at the
 start of step 8, right after pushing the branch. The workflow file lives on
-`main`, so dispatch it from `main` and pass the release commit as `ref`:
+`korean`, the default branch, so dispatch it from there and pass the release commit as `ref`:
 
 ```sh
-gh workflow run korean-desktop-linux.yml -R devuterian/t3code-korean --ref main -f ref=$(git rev-parse HEAD) -f version=$VERSION
+gh workflow run korean-desktop-linux.yml -R devuterian/t3code-korean --ref korean -f ref=$(git rev-parse HEAD) -f version=$VERSION
 gh run watch <run id> -R devuterian/t3code-korean --exit-status
 gh run download <run id> -R devuterian/t3code-korean -n t3code-korean-linux-x64 -D release-$VERSION-linux-x64
 ```
@@ -220,7 +221,16 @@ refuses a non-empty one.
 
 ## 8. Release
 
-Push the branch and tag `v$VERSION` to `origin` (never to `upstream`). Create
+Push the branch and tag `v$VERSION` to `origin` (never to `upstream`). A merge can
+bring new upstream workflows (scheduled APK builds, relay deploys, EAS builds). Actions on
+this fork keeps only `korean-desktop-*` enabled, so right after the push disable
+whatever is new:
+
+```sh
+gh api repos/devuterian/t3code-korean/actions/workflows --paginate --jq '.workflows[] | select(.state=="active") | select(.path | test("korean-desktop") | not) | .id' | xargs -I{} gh api -X PUT repos/devuterian/t3code-korean/actions/workflows/{}/disable --silent
+```
+
+Create
 the release as a draft on `devuterian/t3code-korean`, upload all files (mac:
 dmg, dmg.blockmap, zip, zip.blockmap, latest-mac.yml; Windows: exe,
 exe.blockmap, latest.yml; Android: the arm64 APK; Linux: the arm64 tar.gz; Mac CLI: the darwin

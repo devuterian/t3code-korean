@@ -9,7 +9,7 @@ on:
       ref:
         description: Branch, tag, or commit to build
         required: true
-        default: korean-v5
+        default: korean
       version:
         description: Version stamped into the artifact
         required: true
