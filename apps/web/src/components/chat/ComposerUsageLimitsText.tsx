@@ -46,15 +46,15 @@ export function ComposerUsageLimitsText(props: {
 
   if (!summary || props.mode === "off") return null;
   const kindLabel = (part: ComposerUsagePart) =>
-    part.kind === "session" ? gt("Session") : gt("Weekly");
+    part.kind === "session" ? gt`Session` : gt`Weekly`;
   const description = summary.parts
     .map((part) => {
       const kind = kindLabel(part);
-      if (part.percent === null) return gt("{kind}: Reset, waiting for a new reading", { kind });
+      if (part.percent === null) return gt`${{ kind }}: Reset, waiting for a new reading`;
       const percent = part.percent;
       return props.mode === "used"
-        ? gt("{kind}: {percent}% used", { kind, percent })
-        : gt("{kind}: {percent}% left", { kind, percent });
+        ? gt`${{ kind }}: ${{ percent }}% used`
+        : gt`${{ kind }}: ${{ percent }}% left`;
     })
     .join(" · ");
 
@@ -68,7 +68,7 @@ export function ComposerUsageLimitsText(props: {
             disabled={!props.onOpen}
             onPointerDown={(event) => event.preventDefault()}
             onClick={props.onOpen}
-            aria-label={gt("Usage limits: {description}", { description })}
+            aria-label={gt`Usage limits: ${{ description }}`}
           />
         }
       >
@@ -86,7 +86,7 @@ export function ComposerUsageLimitsText(props: {
           </Fragment>
         ))}
         {props.mode === "used" ? (
-          <span className="text-muted-foreground/80">{gt("used")}</span>
+          <span className="text-muted-foreground/80">{gt`used`}</span>
         ) : null}
       </TooltipTrigger>
       <TooltipPopup side="top">{description}</TooltipPopup>

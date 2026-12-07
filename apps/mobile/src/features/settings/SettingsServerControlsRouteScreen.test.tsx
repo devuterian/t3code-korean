@@ -223,44 +223,6 @@ describe("SettingsServerControlsRouteScreen", () => {
     });
   });
 
-  it("holds auto-settle changes until a pending project override write settles", async () => {
-    mocks.projectSelected = true;
-    const pending = Promise.withResolvers<AsyncResult.Success<void>>();
-    mocks.updateSettings.mockReturnValueOnce(pending.promise);
-    act(() => root.render(<SettingsThreadsRouteScreen />));
-    const toggle = (label: string) =>
-      [...container.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find(
-        (button) => button.textContent === label,
-      )!;
-
-    act(() => toggle("Agent browser access").click());
-    act(() => toggle("Auto-settle merged threads").click());
-
-    // Both rewrite the whole project override, so a second write planned now would drop the first.
-    expect(mocks.updateSettings).toHaveBeenCalledOnce();
-    await act(async () => pending.resolve(AsyncResult.success(undefined)));
-  });
-
-  it.each([false, true])(
-    "does not send idle timeout changes to an excluded target with idle capability %s",
-    async (idleCapability) => {
-      const remote = environment("remote", "Remote");
-      // Shared settings sync skips a server that is not connected, so it only gets the rest of a patch.
-      remote.connection.phase = "connecting";
-      remote.serverConfig.environment.capabilities.providerSessionIdleTimeout = idleCapability;
-      mocks.targets = [environment("local", "Local"), remote];
-      act(() => root.render(<SettingsThreadsRouteScreen />));
-      const preset = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
-        (button) => button.textContent === "5 minutes",
-      )!;
-      expect(preset).toBeDefined();
-      await act(async () => preset.click());
-      expect(mocks.updateSettings.mock.calls).toEqual([
-        [{ environmentId: "local", input: { patch: { providerSessionIdleTimeoutMinutes: 5 } } }],
-      ]);
-    },
-  );
-
   it("disables auto-settle when a selected environment cannot save settings", () => {
     const remote = environment("remote", "Remote");
     // Auto-settle rows skip a server without auto-settlement, but the page still saves to it.

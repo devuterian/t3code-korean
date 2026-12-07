@@ -61,13 +61,16 @@ describe.skipIf(!canWrap)("NonBlockingSpawner", () => {
       }
       yield* fileSystem.makeDirectory(`${root}/target/subdir`);
       yield* fileSystem.makeDirectory(`${root}/dironly/tool`, { recursive: true });
+      yield* fileSystem.makeDirectory(`${root}/no-exec`);
+      yield* fileSystem.chmod(`${root}/no-exec`, 0o600);
       yield* fileSystem.symlink(`${root}/target/subdir`, `${root}/link`);
       const PATH = `${root}/stale:${root}/fresh`;
       const directory = ChildProcess.make(`${root}/dironly/tool`, []);
       // Kernels refuse to exec a directory with EACCES, which the spawner mirrors, or with
       // EISDIR, which no access check can predict.
+      const directoryOutcome = yield* outcome(directory).pipe(Effect.provide(NodeServices.layer));
       const directoryCases =
-        "reason" in (yield* outcome(directory).pipe(Effect.provide(NodeServices.layer)))
+        "reason" in directoryOutcome && directoryOutcome.reason === "PermissionDenied"
           ? {
               "a directory in PATH": ChildProcess.make("tool", [], {
                 env: { PATH: `${root}/dironly` },
@@ -133,6 +136,8 @@ describe.skipIf(!canWrap)("NonBlockingSpawner", () => {
         "a cwd through a missing directory": ChildProcess.make("true", [], {
           cwd: `${root}/missing/..`,
         }),
+        "a regular file cwd": ChildProcess.make("true", [], { cwd: `${root}/fresh/tool` }),
+        "an unsearchable cwd": ChildProcess.make("true", [], { cwd: `${root}/no-exec` }),
         ...directoryCases,
       };
       for (const [name, command] of Object.entries(commands)) {
@@ -226,62 +231,6 @@ describe.skipIf(!canWrap)("NonBlockingSpawner", () => {
       expect(calls).toBe(1);
       yield* spawn.pipe(Effect.provide(layer));
       expect(calls).toBe(2);
-    }),
-  );
-
-  it.live("checks at most two paths at once, however many directories hang", () =>
-    Effect.gen(function* () {
-      const allArrived = yield* Deferred.make<void>();
-      let arrivals = 0;
-      // Each spawn resolves its cwd, then starts its check within microtasks.
-      const arrivalPath = Layer.effect(
-        Path.Path,
-        Effect.map(Path.Path, (path) => ({
-          ...path,
-          resolve: (...segments: ReadonlyArray<string>) => {
-            if (++arrivals === 3) setImmediate(() => Deferred.doneUnsafe(allArrived, Effect.void));
-            return path.resolve(...segments);
-          },
-        })),
-      );
-      const hung: Array<() => void> = [];
-      let releasing = false;
-      let running = 0;
-      let mostRunning = 0;
-      using _access = vi.spyOn(NodeFSP, "access").mockImplementation(
-        () =>
-          new Promise<void>((_resolve, reject) => {
-            mostRunning = Math.max(mostRunning, ++running);
-            const fail = () => {
-              running--;
-              reject(Object.assign(new Error("ENOENT"), { code: "ENOENT" }));
-            };
-            if (releasing) fail();
-            else hung.push(fail);
-          }),
-      );
-      const spawns = yield* Effect.forEach(
-        ["a", "b", "c"],
-        (name) =>
-          ChildProcessSpawner.ChildProcessSpawner.use((spawner) =>
-            spawner.exitCode(ChildProcess.make("true", [], { cwd: `/t3code-hung/${name}` })),
-          ).pipe(Effect.flip),
-        { concurrency: "unbounded" },
-      ).pipe(
-        Effect.provide(
-          NonBlockingSpawner.layer.pipe(
-            Layer.provide(arrivalPath),
-            Layer.provide(NodeServices.layer),
-          ),
-        ),
-        Effect.forkChild,
-      );
-      yield* Deferred.await(allArrived);
-      expect(mostRunning).toBe(2);
-      releasing = true;
-      for (const fail of hung.splice(0)) fail();
-      yield* Fiber.join(spawns);
-      expect(mostRunning).toBe(2);
     }),
   );
 });

@@ -73,15 +73,15 @@ type Gt = ReturnType<typeof useGT>;
 function blockNote(gt: Gt, reason: AccountSyncBlockReason, device: string): string {
   switch (reason) {
     case "same-environment":
-      return gt("This is the source device.");
+      return gt`This is the source device.`;
     case "not-connected":
-      return gt("{device} isn't connected.", { device });
+      return gt`${{ device }} isn't connected.`;
     case "update-required":
-      return gt("Update {device} to sync accounts.", { device });
+      return gt`Update ${{ device }} to sync accounts.`;
     case "permission-required":
-      return gt("This connection can't manage providers on {device}.", { device });
+      return gt`This connection can't manage providers on ${{ device }}.`;
     case "instance-id-conflict":
-      return gt("{device} uses this account's ID for another provider.", { device });
+      return gt`${{ device }} uses this account's ID for another provider.`;
   }
 }
 
@@ -98,31 +98,21 @@ function omittedNote(
   const parts: Array<string> = [];
   const local = names("machine-local");
   if (local.length > 0) {
-    parts.push(
-      gt("Stays on {device}: {settings}.", { device: sourceLabel, settings: local.join(", ") }),
-    );
+    parts.push(gt`Stays on ${{ device: sourceLabel }}: ${{ settings: local.join(", ") }}.`);
   }
   const unsupported = names("unsupported-here");
   if (unsupported.length > 0) {
     parts.push(
-      gt("Not supported on {device}, update it: {settings}.", {
-        device: destinationLabel,
-        settings: unsupported.join(", "),
-      }),
+      gt`Not supported on ${{ device: destinationLabel }}, update it: ${{ settings: unsupported.join(", ") }}.`,
     );
   }
   const missing = names("missing-on-source");
   if (missing.length > 0) {
-    parts.push(
-      gt("No value on {device}: {settings}.", {
-        device: sourceLabel,
-        settings: missing.join(", "),
-      }),
-    );
+    parts.push(gt`No value on ${{ device: sourceLabel }}: ${{ settings: missing.join(", ") }}.`);
   }
   const oversized = names("too-large");
   if (oversized.length > 0) {
-    parts.push(gt("Too large to copy: {settings}.", { settings: oversized.join(", ") }));
+    parts.push(gt`Too large to copy: ${{ settings: oversized.join(", ") }}.`);
   }
   return parts.length === 0 ? null : parts.join(" ");
 }
@@ -153,7 +143,7 @@ function SyncedAccountRow({
     useAtomValue(serverEnvironment.providersValueAtom(cell.destinationEnvironmentId)) ??
     EMPTY_SERVER_PROVIDERS;
   const device = destinationLabel;
-  const title = gt("{account} on {device}", { account: accountLabel, device });
+  const title = gt`${{ account: accountLabel }} on ${{ device }}`;
   if (cell.status === "skipped") {
     const blockedDevice = cell.end === "source" ? sourceLabel : destinationLabel;
     return <SettingsRow title={title} description={blockNote(gt, cell.reason, blockedDevice)} />;
@@ -172,27 +162,27 @@ function SyncedAccountRow({
     switch (state.kind) {
       case "ready":
         return state.signedInAs
-          ? gt("Ready, signed in as {account}.", { account: state.signedInAs })
-          : gt("Ready.");
+          ? gt`Ready, signed in as ${{ account: state.signedInAs }}.`
+          : gt`Ready.`;
       case "starting":
-        return gt("Starting on {device}.", { device });
+        return gt`Starting on ${{ device }}.`;
       case "disabled":
-        return gt("Turned off on {device}.", { device });
+        return gt`Turned off on ${{ device }}.`;
       case "error":
         return state.message
-          ? gt("Problem on {device}: {message}", { device, message: state.message })
-          : gt("Problem on {device}.", { device });
+          ? gt`Problem on ${{ device }}: ${{ message: state.message }}`
+          : gt`Problem on ${{ device }}.`;
       case "needs-sign-in":
-        return gt("Sign in on {device} to finish.", { device });
+        return gt`Sign in on ${{ device }} to finish.`;
       case "needs-host-setup":
-        return gt("Sign in on {device} with the provider's own tool.", { device });
+        return gt`Sign in on ${{ device }} with the provider's own tool.`;
     }
   })();
   const openLabel =
     state.kind === "needs-sign-in" || state.kind === "needs-host-setup"
-      ? gt("Sign in on {device}", { device })
+      ? gt`Sign in on ${{ device }}`
       : state.kind === "disabled" || state.kind === "error"
-        ? gt("Open on {device}", { device })
+        ? gt`Open on ${{ device }}`
         : null;
   const note = omittedNote(gt, cell.omitted, sourceLabel, destinationLabel);
   return (
@@ -255,17 +245,15 @@ function destinationNote(
       cell.instanceId;
     switch (cell.action) {
       case "create":
-        return [gt("Adds {account}", { account })];
+        return [gt`Adds ${{ account }}`];
       case "update":
         return [
           cell.signedInAs
-            ? gt("Updates {account} (signed in as {email})", { account, email: cell.signedInAs })
-            : gt("Updates {account}", { account }),
+            ? gt`Updates ${{ account }} (signed in as ${{ email: cell.signedInAs }})`
+            : gt`Updates ${{ account }}`,
         ];
       case "blocked":
-        return [
-          gt("{account}: {note}", { account, note: blockNote(gt, cell.reason, destination.label) }),
-        ];
+        return [gt`${{ account }}: ${{ note: blockNote(gt, cell.reason, destination.label) }}`];
     }
   });
   return notes.length === 0 ? null : notes.join(". ");
@@ -325,14 +313,11 @@ function SyncProviderAccountsDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <WizardPopup size="wide">
         <WizardHeader
-          title={gt("Sync accounts")}
+          title={gt`Sync accounts`}
           description={
             report === null
-              ? gt(
-                  "Settings and API keys are copied from {device}. Sign-ins are not: each device signs in on its own, and a Cursor sign-in travels as an API key. Paths stay on {device}.",
-                  { device: source.label },
-                )
-              : gt("Sync again at any time; it updates the copies without duplicating them.")
+              ? gt`Settings and API keys are copied from ${{ device: source.label }}. Sign-ins are not: each device signs in on its own, and a Cursor sign-in travels as an API key. Paths stay on ${{ device: source.label }}.`
+              : gt`Sync again at any time; it updates the copies without duplicating them.`
           }
         />
         <WizardPanel>
@@ -340,13 +325,11 @@ function SyncProviderAccountsDialog(props: {
             <>
               <div className="space-y-1">
                 <p className="text-sm font-medium text-foreground">
-                  {gt("Accounts on {device}", { device: source.label })}
+                  {gt`Accounts on ${{ device: source.label }}`}
                 </p>
                 {accounts.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {gt("No configured or signed-in accounts on {device}.", {
-                      device: source.label,
-                    })}
+                    {gt`No configured or signed-in accounts on ${{ device: source.label }}.`}
                   </p>
                 ) : (
                   accounts.map((account) => (
@@ -356,7 +339,7 @@ function SyncProviderAccountsDialog(props: {
                       title={account.label}
                       description={
                         account.signedInAs
-                          ? gt("Signed in as {account}", { account: account.signedInAs })
+                          ? gt`Signed in as ${{ account: account.signedInAs }}`
                           : null
                       }
                       onCheckedChange={(checked) =>
@@ -367,10 +350,10 @@ function SyncProviderAccountsDialog(props: {
                 )}
               </div>
               <div className="space-y-1">
-                <p className="text-sm font-medium text-foreground">{gt("Copy to")}</p>
+                <p className="text-sm font-medium text-foreground">{gt`Copy to`}</p>
                 {plan.destinations.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {gt("Connect another device to sync accounts to it.")}
+                    {gt`Connect another device to sync accounts to it.`}
                   </p>
                 ) : (
                   plan.destinations.map((destination) => (
@@ -407,10 +390,10 @@ function SyncProviderAccountsDialog(props: {
           {report === null ? (
             <>
               <Button size="sm" variant="ghost" onClick={() => props.onOpenChange(false)}>
-                {gt("Cancel")}
+                {gt`Cancel`}
               </Button>
               <Button size="sm" disabled={!canRun} onClick={() => void runSync()}>
-                {running ? gt("Syncing…") : gt("Sync")}
+                {running ? gt`Syncing…` : gt`Sync`}
               </Button>
             </>
           ) : (
@@ -422,11 +405,11 @@ function SyncProviderAccountsDialog(props: {
                   disabled={running}
                   onClick={() => void runSync()}
                 >
-                  {gt("Retry")}
+                  {gt`Retry`}
                 </Button>
               ) : null}
               <Button size="sm" onClick={() => props.onOpenChange(false)}>
-                {gt("Done")}
+                {gt`Done`}
               </Button>
             </>
           )}
@@ -483,13 +466,13 @@ export function SyncProviderAccountsAction({
                 size="icon-xs"
                 variant="ghost"
                 onClick={() => setOpen(true)}
-                aria-label={gt("Sync this account to another device")}
+                aria-label={gt`Sync this account to another device`}
               >
                 <ArrowLeftRightIcon />
               </Button>
             }
           />
-          <TooltipPopup side="top">{gt("Sync to…")}</TooltipPopup>
+          <TooltipPopup side="top">{gt`Sync to…`}</TooltipPopup>
         </Tooltip>
         {dialog}
       </>
@@ -501,7 +484,7 @@ export function SyncProviderAccountsAction({
       <SettingsSearchTarget id={search.id} className="inline-flex">
         <Button size="xs" variant="ghost-muted" onClick={() => setOpen(true)}>
           <ArrowLeftRightIcon />
-          <span className="hidden sm:inline">{gt("Sync accounts")}</span>
+          <span className="hidden sm:inline">{gt`Sync accounts`}</span>
         </Button>
       </SettingsSearchTarget>
       {dialog}

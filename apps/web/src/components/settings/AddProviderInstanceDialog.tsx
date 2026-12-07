@@ -185,6 +185,8 @@ interface AddProviderInstanceDialogProps {
   readonly onCreated?: (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => void;
   /** Opens with "Show more" expanded, so the ACP Registry search is in view. */
   readonly showMoreProviders?: boolean;
+  /** False leaves out the link to connect a ChatGPT account, as the Welcome page does. */
+  readonly offerChatGptAccount?: boolean;
 }
 
 export function AddProviderInstanceDialog({
@@ -194,6 +196,7 @@ export function AddProviderInstanceDialog({
   onOpenChange,
   onCreated,
   showMoreProviders: initialShowMoreProviders = false,
+  offerChatGptAccount = true,
 }: AddProviderInstanceDialogProps) {
   const gt = useGT();
   const m = useMessages();
@@ -253,7 +256,11 @@ export function AddProviderInstanceDialog({
   const connectionChoice = connectionChoices[selection] ?? "cli";
   const connectionOptions = [
     ...(selection === "claudeAgent" ? CONNECTION_OPTIONS.claudeAgent : CONNECTION_OPTIONS.codex),
-  ].filter((option) => option.value !== "managed" || !driverLocks?.configKeys.has("setupMode"));
+  ].filter(
+    (option) =>
+      option.value !== "managed" ||
+      (offerChatGptAccount && !driverLocks?.configKeys.has("setupMode")),
+  );
   const isCliAccount = hasConnectionChoice && connectionChoice === "cli";
   const showRegistrySearch =
     !createdInstanceId &&
@@ -285,7 +292,7 @@ export function AddProviderInstanceDialog({
   const instanceIdError = validateInstanceId(instanceId, existingIds, m);
   const showInstanceIdError = hasAttemptedSubmit && instanceIdError !== null;
   const identityStep = 1;
-  const previewLabel = label.trim() || gt("{provider} Workspace", { provider: driverOption.label });
+  const previewLabel = label.trim() || gt`${{ provider: driverOption.label }} Workspace`;
 
   const storedConfigDraft = configByDriver[selection] ?? EMPTY_CONFIG_DRAFT;
   const defaultTraexHomePath = `~/.codex-t3/traex/${instanceId}`;
@@ -304,13 +311,13 @@ export function AddProviderInstanceDialog({
   const acpSelectionError = isLocalAcp
     ? localCommandPath.length > 0
       ? null
-      : gt("Executable is required.")
+      : gt`Executable is required.`
     : selectedAcp !== null || (isManualAcpConfiguration && manualAgentId.length > 0)
       ? null
-      : gt("Select an ACP or configure one manually.");
+      : gt`Select an ACP or configure one manually.`;
   const wizardStepSummaries = isAcpRegistry
     ? ([
-        isLocalAcp ? gt("Local ACP command") : (selectedAcp?.name ?? (manualAgentId || null)),
+        isLocalAcp ? gt`Local ACP command` : (selectedAcp?.name ?? (manualAgentId || null)),
         previewLabel,
         null,
       ] as const)
@@ -437,7 +444,7 @@ export function AddProviderInstanceDialog({
     }));
     setIdentityByDriver((existing) =>
       updateProviderIdentityDraft(existing, ACP_REGISTRY_DRIVER_KIND, {
-        label: gt("Local ACP"),
+        label: gt`Local ACP`,
         instanceIdOverride: null,
       }),
     );
@@ -479,11 +486,11 @@ export function AddProviderInstanceDialog({
       setIsSaving(false);
       toastManager.add({
         type: "error",
-        title: gt("Could not add provider instance"),
+        title: gt`Could not add provider instance`,
         description:
           error instanceof Error
             ? (thrownErrorMessage(error, resolveMessage) ?? error.message)
-            : gt("The settings update failed."),
+            : gt`The settings update failed.`,
       });
       return;
     }
@@ -496,11 +503,8 @@ export function AddProviderInstanceDialog({
     }
     toastManager.add({
       type: "success",
-      title: gt("Provider instance added"),
-      description: gt("{provider} instance ''{instanceId}'' was added.", {
-        provider: driverOption.label,
-        instanceId,
-      }),
+      title: gt`Provider instance added`,
+      description: gt`${{ provider: driverOption.label }} instance '${{ instanceId }}' was added.`,
     });
     onOpenChange(false);
   };
@@ -528,15 +532,12 @@ export function AddProviderInstanceDialog({
         <WizardHeader
           title={
             providerView === "connection"
-              ? gt("Connect {provider}", { provider: driverOption.label })
-              : gt("Add provider")
+              ? gt`Connect ${{ provider: driverOption.label }}`
+              : gt`Add provider`
           }
           description={
             providerView === "connection" ? (
-              gt("{environment}: choose how {provider} connects.", {
-                environment: environmentLabel,
-                provider: driverOption.label,
-              })
+              gt`${{ environment: environmentLabel }}: choose how ${{ provider: driverOption.label }} connects.`
             ) : (
               <T>
                 Add an account or configure a provider on <Var>{environmentLabel}</Var>.
@@ -594,7 +595,7 @@ export function AddProviderInstanceDialog({
                 )}
               >
                 <div id="add-instance-driver-label" className="text-sm font-medium text-foreground">
-                  {gt("Provider", { $context: "wizard step" })}
+                  {gt({ context: "wizard step" })`Provider`}
                 </div>
                 <ProviderOptionGrid
                   options={featuredDriverOptions}
@@ -611,7 +612,7 @@ export function AddProviderInstanceDialog({
                     id="add-provider-connection-label"
                     className="text-sm font-medium text-foreground"
                   >
-                    {gt("Connection method")}
+                    {gt`Connection method`}
                   </div>
                   <RadioGroup
                     aria-labelledby="add-provider-connection-label"
@@ -660,7 +661,7 @@ export function AddProviderInstanceDialog({
                 <Collapsible open={showMoreProviders} onOpenChange={setShowMoreProviders}>
                   <div className="flex pt-2">
                     <CollapsibleTrigger render={<Button variant="ghost-muted" size="xs" />}>
-                      {showMoreProviders ? gt("Show less") : gt("Show more")}
+                      {showMoreProviders ? gt`Show less` : gt`Show more`}
                       <ChevronDownIcon
                         aria-hidden
                         className={cn("transition-transform", showMoreProviders && "rotate-180")}
@@ -675,7 +676,7 @@ export function AddProviderInstanceDialog({
                         value={selection}
                         disabled={isPreparingRegistryAgent}
                         onValueChange={selectDriver}
-                        aria-label={gt("More providers")}
+                        aria-label={gt`More providers`}
                       />
                       {!acpRegistryAllowed ? null : (
                         <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -691,16 +692,12 @@ export function AddProviderInstanceDialog({
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <h3 className="text-sm font-medium text-foreground">
-                                {isLocalAcp ? gt("Local ACP command") : gt("Enter manually")}
+                                {isLocalAcp ? gt`Local ACP command` : gt`Enter manually`}
                               </h3>
                               <p className="mt-0.5 text-xs text-muted-foreground">
                                 {isLocalAcp
-                                  ? gt("Run an installed ACP executable on {environment}.", {
-                                      environment: environmentLabel,
-                                    })
-                                  : gt(
-                                      "Enter an official registry ID and any local executable or auth override.",
-                                    )}
+                                  ? gt`Run an installed ACP executable on ${{ environment: environmentLabel }}.`
+                                  : gt`Enter an official registry ID and any local executable or auth override.`}
                               </p>
                             </div>
                             <Button
@@ -769,10 +766,7 @@ export function AddProviderInstanceDialog({
                   <div className="flex shrink-0 gap-2 text-2xs">
                     {selectedAcp.website ? (
                       <a
-                        aria-label={gt("Open documentation for {name} ({id})", {
-                          name: selectedAcp.name,
-                          id: selectedAcp.id,
-                        })}
+                        aria-label={gt`Open documentation for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
                         className="text-muted-foreground hover:text-foreground"
                         href={selectedAcp.website}
                         rel="noreferrer"
@@ -783,16 +777,13 @@ export function AddProviderInstanceDialog({
                     ) : null}
                     {selectedAcp.repository ? (
                       <a
-                        aria-label={gt("Open source for {name} ({id})", {
-                          name: selectedAcp.name,
-                          id: selectedAcp.id,
-                        })}
+                        aria-label={gt`Open source for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
                         className="text-muted-foreground hover:text-foreground"
                         href={selectedAcp.repository}
                         rel="noreferrer"
                         target="_blank"
                       >
-                        {gt("Source", { $context: "link to source code" })}
+                        {gt({ context: "link to source code" })`Source`}
                       </a>
                     ) : null}
                   </div>
@@ -806,7 +797,7 @@ export function AddProviderInstanceDialog({
                 <SettingsRow
                   title={
                     <label htmlFor="add-provider-label">
-                      {gt("Label", { $context: "noun, display name" })}
+                      {gt({ context: "noun, display name" })`Label`}
                     </label>
                   }
                   description={
@@ -820,7 +811,7 @@ export function AddProviderInstanceDialog({
                       aria-describedby="add-provider-label-description"
                       size="sm"
                       className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={gt("e.g. Work")}
+                      placeholder={gt`e.g. Work`}
                       value={label}
                       onChange={(event) => setIdentityDraft({ label: event.target.value })}
                       onKeyDown={handleIdentityKeyDown}
@@ -870,8 +861,8 @@ export function AddProviderInstanceDialog({
                   }
                 />
                 <SettingsRow
-                  title={gt("Accent color")}
-                  description={gt("Optional marker shown in the picker.")}
+                  title={gt`Accent color`}
+                  description={gt`Optional marker shown in the picker.`}
                   control={
                     <ProviderAccentColorPicker
                       displayName={label || driverOption.label}
@@ -923,7 +914,7 @@ export function AddProviderInstanceDialog({
                   setWizardStep((step) => Math.max(0, step - 1));
                 }}
               >
-                {wizardStep === 0 && providerView === "catalog" ? gt("Cancel") : gt("Back")}
+                {wizardStep === 0 && providerView === "catalog" ? gt`Cancel` : gt`Back`}
               </Button>
               {wizardStep === 0 ? (
                 <Button
@@ -942,7 +933,7 @@ export function AddProviderInstanceDialog({
                     navigateToStep(wizardStep + 1);
                   }}
                 >
-                  {providerView === "connection" ? gt("Continue") : gt("Next")}
+                  {providerView === "connection" ? gt`Continue` : gt`Next`}
                 </Button>
               ) : wizardStep < (isAcpRegistry || isCliAccount ? 1 : 2) ? (
                 <Button
@@ -959,10 +950,10 @@ export function AddProviderInstanceDialog({
                   onClick={() => void handleSave()}
                 >
                   {isSaving
-                    ? gt("Adding...")
+                    ? gt`Adding...`
                     : (isAcpRegistry && !isLocalAcp) || isCliAccount
-                      ? gt("Continue to sign-in")
-                      : gt("Add instance")}
+                      ? gt`Continue to sign-in`
+                      : gt`Add instance`}
                 </Button>
               )}
             </WizardFooter>

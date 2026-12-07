@@ -24,13 +24,13 @@ export function blockNote(
     case "same-environment":
       return resolve(msg("This is the source device."));
     case "not-connected":
-      return resolve(msg("{device} isn't connected.", { device }));
+      return resolve(msg`${{ device }} isn't connected.`);
     case "update-required":
-      return resolve(msg("Update {device} to sync accounts.", { device }));
+      return resolve(msg`Update ${{ device }} to sync accounts.`);
     case "permission-required":
-      return resolve(msg("This connection can't manage providers on {device}.", { device }));
+      return resolve(msg`This connection can't manage providers on ${{ device }}.`);
     case "instance-id-conflict":
-      return resolve(msg("{device} uses this account's ID for another provider.", { device }));
+      return resolve(msg`${{ device }} uses this account's ID for another provider.`);
   }
 }
 
@@ -74,12 +74,9 @@ export function syncDestinationChoice(input: {
       disabled: false,
       note: cell.signedInAs
         ? resolve(
-            msg("Updates the copy on {device} (signed in as {account}).", {
-              device: label,
-              account: cell.signedInAs,
-            }),
+            msg`Updates the copy on ${{ device: label }} (signed in as ${{ account: cell.signedInAs }}).`,
           )
-        : resolve(msg("Updates the copy on {device}.", { device: label })),
+        : resolve(msg`Updates the copy on ${{ device: label }}.`),
     };
   return { environmentId, label, disabled: false, note: null };
 }
@@ -98,36 +95,23 @@ function omittedNote(
   const local = names("machine-local");
   if (local.length > 0)
     parts.push(
-      resolve(
-        msg("Stays on {device}: {settings}.", {
-          device: sourceLabel,
-          settings: local.join(", "),
-        }),
-      ),
+      resolve(msg`Stays on ${{ device: sourceLabel }}: ${{ settings: local.join(", ") }}.`),
     );
   const unsupported = names("unsupported-here");
   if (unsupported.length > 0)
     parts.push(
       resolve(
-        msg("Not supported on {device}, update it: {settings}.", {
-          device: destinationLabel,
-          settings: unsupported.join(", "),
-        }),
+        msg`Not supported on ${{ device: destinationLabel }}, update it: ${{ settings: unsupported.join(", ") }}.`,
       ),
     );
   const missing = names("missing-on-source");
   if (missing.length > 0)
     parts.push(
-      resolve(
-        msg("No value on {device}: {settings}.", {
-          device: sourceLabel,
-          settings: missing.join(", "),
-        }),
-      ),
+      resolve(msg`No value on ${{ device: sourceLabel }}: ${{ settings: missing.join(", ") }}.`),
     );
   const oversized = names("too-large");
   if (oversized.length > 0)
-    parts.push(resolve(msg("Too large to copy: {settings}.", { settings: oversized.join(", ") })));
+    parts.push(resolve(msg`Too large to copy: ${{ settings: oversized.join(", ") }}.`));
   return parts.length === 0 ? null : parts.join(" ");
 }
 
@@ -149,12 +133,7 @@ export function syncResultRow(input: {
 }): SyncResultRow {
   const { cell, accountLabel, sourceLabel, destinationLabel, resolve = m } = input;
   const key = `${cell.instanceId}:${cell.destinationEnvironmentId}`;
-  const title = resolve(
-    msg("{account} on {device}", {
-      account: accountLabel,
-      device: destinationLabel,
-    }),
-  );
+  const title = resolve(msg`${{ account: accountLabel }} on ${{ device: destinationLabel }}`);
   if (cell.status === "skipped") {
     const device = cell.end === "source" ? sourceLabel : destinationLabel;
     return { key, title, description: blockNote(cell.reason, device, resolve), tone: "default" };
@@ -171,28 +150,21 @@ export function syncResultRow(input: {
     switch (state.kind) {
       case "ready":
         return state.signedInAs
-          ? resolve(msg("Ready, signed in as {account}.", { account: state.signedInAs }))
+          ? resolve(msg`Ready, signed in as ${{ account: state.signedInAs }}.`)
           : resolve(msg("Ready."));
       case "starting":
-        return resolve(msg("Starting on {device}.", { device: destinationLabel }));
+        return resolve(msg`Starting on ${{ device: destinationLabel }}.`);
       case "disabled":
-        return resolve(msg("Turned off on {device}.", { device: destinationLabel }));
+        return resolve(msg`Turned off on ${{ device: destinationLabel }}.`);
       case "error":
         return state.message
-          ? resolve(
-              msg("Problem on {device}: {message}", {
-                device: destinationLabel,
-                message: state.message,
-              }),
-            )
-          : resolve(msg("Problem on {device}.", { device: destinationLabel }));
+          ? resolve(msg`Problem on ${{ device: destinationLabel }}: ${{ message: state.message }}`)
+          : resolve(msg`Problem on ${{ device: destinationLabel }}.`);
       case "needs-sign-in":
-        return resolve(msg("Sign in on {device} to finish.", { device: destinationLabel }));
+        return resolve(msg`Sign in on ${{ device: destinationLabel }} to finish.`);
       case "needs-host-setup":
         return resolve(
-          msg("Sign in on {device} with the provider's own tool.", {
-            device: destinationLabel,
-          }),
+          msg`Sign in on ${{ device: destinationLabel }} with the provider's own tool.`,
         );
     }
   })();

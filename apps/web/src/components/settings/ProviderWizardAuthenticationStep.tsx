@@ -7,6 +7,7 @@ import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { Button } from "../ui/button";
 import { WizardFooter, WizardPanel } from "../ui/wizard";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
+import { ProviderSetupSection } from "./ProviderSetupSection";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./settingsLayout";
 
@@ -45,7 +46,21 @@ export function ProviderWizardAuthenticationStep({
     <>
       <WizardPanel className="min-h-72">
         <SettingsGroup variant="plain">
-          {provider && (canAuthenticate || signedIn || canInstall) ? (
+          {provider?.setup?.canInstall && !canInstall ? (
+            // Installs the provider's CLI first when it is missing, then signs in. Codex installs
+            // from its own sign-in section.
+            <ProviderSetupSection
+              environmentId={environmentId}
+              environmentLabel={environmentLabel}
+              instanceId={instanceId}
+              provider={provider}
+              enabled={provider.enabled}
+              readOnly={false}
+              onEnable={() => undefined}
+              displayName={provider.displayName ?? provider.driver}
+              autoOpenBrowser={autoOpenBrowser}
+            />
+          ) : provider && (canAuthenticate || signedIn || canInstall) ? (
             <ProviderAuthenticationSection
               environmentId={environmentId}
               environmentLabel={environmentLabel}
@@ -63,13 +78,13 @@ export function ProviderWizardAuthenticationStep({
             />
           ) : (
             <SettingsRow
-              title={gt("Account")}
+              title={gt`Account`}
               description={
                 isDiscovering
-                  ? gt("Discovering sign-in methods…")
+                  ? gt`Discovering sign-in methods…`
                   : (query.error ??
                     auth?.message ??
-                    gt("No in-app sign-in advertised. Follow the provider's docs to finish setup."))
+                    gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`)
               }
               control={
                 isDiscovering ? (
@@ -99,7 +114,7 @@ export function ProviderWizardAuthenticationStep({
           disabled={active}
           onClick={onFinish}
         >
-          {signedIn ? gt("Done") : gt("Skip for now")}
+          {signedIn ? gt`Done` : gt`Skip for now`}
         </Button>
       </WizardFooter>
     </>

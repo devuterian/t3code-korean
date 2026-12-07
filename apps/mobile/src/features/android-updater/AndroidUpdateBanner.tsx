@@ -63,22 +63,17 @@ function AndroidUpdateBannerContent() {
 
   const title =
     phase.type === "downloading"
-      ? gt("Downloading {version}… {percent}%", {
-          version: release.version,
-          percent: Math.round(phase.progress * 100),
-        })
+      ? gt`Downloading ${{ version: release.version }}… ${{ percent: Math.round(phase.progress * 100) }}%`
       : phase.type === "ready"
-        ? gt("Version {version} is ready to install", { version: release.version })
-        : gt("Version {version} is available", { version: release.version });
+        ? gt`Version ${{ version: release.version }} is ready to install`
+        : gt`Version ${{ version: release.version }} is available`;
   const detail =
     phase.type === "error"
       ? phase.message
       : phase.type === "ready"
-        ? gt("Android will ask you to confirm the update.")
+        ? gt`Android will ask you to confirm the update.`
         : phase.type === "available"
-          ? gt("{size} MB download. Your connections and threads stay as they are.", {
-              size: Math.round(release.apkSize / 1_000_000),
-            })
+          ? gt`${{ size: Math.round(release.apkSize / 1_000_000) }} MB download. Your connections and threads stay as they are.`
           : null;
 
   return (
@@ -108,7 +103,7 @@ function AndroidUpdateBannerContent() {
             {detail ? <Text className="text-sm text-foreground-muted">{detail}</Text> : null}
           </View>
           <Pressable
-            accessibilityLabel={gt("Hide")}
+            accessibilityLabel={gt`Hide`}
             accessibilityRole="button"
             hitSlop={12}
             onPress={hideAndroidUpdateBanner}
@@ -123,15 +118,15 @@ function AndroidUpdateBannerContent() {
         ) : (
           <View className="flex-row justify-end gap-2">
             {phase.type === "available" ? (
-              <Button label={gt("Later")} tone="text" onPress={() => skipAndroidUpdate(release)} />
+              <Button label={gt`Later`} tone="text" onPress={() => skipAndroidUpdate(release)} />
             ) : null}
             <Button
               label={
                 phase.type === "ready"
-                  ? gt("Install")
+                  ? gt`Install`
                   : phase.type === "error"
-                    ? gt("Try again")
-                    : gt("Update")
+                    ? gt`Try again`
+                    : gt`Update`
               }
               tone="primary"
               onPress={() =>

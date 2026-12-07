@@ -11,10 +11,8 @@ function SettingsAccountPoolsRoute() {
     return (
       <p className="p-8 text-sm text-muted-foreground">
         {scope.kind === "environment"
-          ? gt("Reconnect {environment} to set up its account pools.", {
-              environment: scope.label,
-            })
-          : gt("Connect an environment to set up its account pools.")}
+          ? gt`Reconnect ${{ environment: scope.label }} to set up its account pools.`
+          : gt`Connect an environment to set up its account pools.`}
       </p>
     );
   }

@@ -63,7 +63,7 @@ export function MoveToLocalCheckoutMenu(props: {
     toastManager.add(
       stackedThreadToast({
         type: "success",
-        title: gt("Moved to the local checkout"),
+        title: gt`Moved to the local checkout`,
         description: describeMoveResult(result, m),
       }),
     );
@@ -72,15 +72,15 @@ export function MoveToLocalCheckoutMenu(props: {
   return (
     <>
       <Menu modal={false}>
-        <MenuTrigger render={props.trigger} aria-label={gt("Workspace actions")}>
+        <MenuTrigger render={props.trigger} aria-label={gt`Workspace actions`}>
           {props.children}
         </MenuTrigger>
         <MenuPopup align="start" {...composerMenuProps}>
           <MenuItem disabled={running} onClick={() => setConfirming(true)}>
             <FolderInputIcon />
             {running
-              ? gt("Move to local checkout (wait for the turn to end)")
-              : gt("Move to local checkout…")}
+              ? gt`Move to local checkout (wait for the turn to end)`
+              : gt`Move to local checkout…`}
           </MenuItem>
         </MenuPopup>
       </Menu>
@@ -94,7 +94,7 @@ export function MoveToLocalCheckoutMenu(props: {
           toastManager.add(
             stackedThreadToast({
               type: "error",
-              title: gt("Couldn't move to the local checkout"),
+              title: gt`Couldn't move to the local checkout`,
               description: message,
             }),
           )

@@ -1,4 +1,4 @@
-import { T, useGT, msg, useMessages } from "gt-react-native";
+import { T, useGT, msg, useMessages, type Msg } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import {
   type AgentFeedbackMode,
@@ -16,7 +16,7 @@ import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { DEFAULT_SERVER_SETTINGS, PROVIDER_SESSION_IDLE_TIMEOUT_PRESETS } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
@@ -38,9 +38,13 @@ import {
 export function SettingsLabsRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
+  const savePreferences = useAtomCommand(saveMobilePreferences);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const boringSidebarEnabled =
+    AsyncResult.isSuccess(preferences) && preferences.value.boringSidebarEnabled === true;
 
   return (
-    <SettingsScreen title={gt("Labs")}>
+    <SettingsScreen title={gt`Labs`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -48,43 +52,40 @@ export function SettingsLabsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+        <View className="gap-3">
+          <SettingsSection title={gt`Sidebar`}>
+            <SettingsSwitchRow
+              icon="folder"
+              label={gt`Boring sidebar (group by project)`}
+              value={boringSidebarEnabled}
+              onValueChange={(value) => {
+                void savePreferences({ boringSidebarEnabled: value });
+              }}
+            />
+          </SettingsSection>
+          <Text className="px-2 text-sm text-foreground-muted">
+            {gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
+          </Text>
+        </View>
         <MachineBetaSection
-          title={gt("Linked environments")}
+          title={gt`Linked environments`}
           icon="link"
           capability="peerLinks"
           setting="linkedEnvironmentsEnabled"
-          description={gt(
-            "Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.",
-          )}
+          description={gt`Let agents on a machine work on your other machines, and theirs on it. Turn it on for each machine. While off, nothing new starts over a link; running tasks finish.`}
         />
         <MachineBetaSection
-          title={gt("Fast worktree checkout")}
+          title={gt`Fast worktree checkout`}
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
-          description={gt(
-            "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
-          )}
+          description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
         />
         <AgentFeedbackSection />
       </ScrollView>
     </SettingsScreen>
   );
 }
-
-/** Labels for `PROVIDER_SESSION_IDLE_TIMEOUT_PRESETS`, keyed by value so the CLI can extract them. */
-const IDLE_TIMEOUT_LABELS = {
-  never: msg("Never", { $context: "idle agent release timeout" }),
-  1: msg("1 minute"),
-  5: msg("5 minutes"),
-  10: msg("10 minutes"),
-  30: msg("30 minutes"),
-  60: msg("1 hour"),
-} as const;
-const IDLE_TIMEOUT_OPTIONS = PROVIDER_SESSION_IDLE_TIMEOUT_PRESETS.map((option) => ({
-  value: option.value,
-  label: IDLE_TIMEOUT_LABELS[option.value ?? "never"],
-}));
 
 const AUTO_SETTLE_DEFAULT_DAYS = DEFAULT_SERVER_SETTINGS.sidebarAutoSettleAfterDays ?? 7;
 
@@ -97,7 +98,6 @@ export function AutoSettleSettingsRows(props: {
   readonly pending: boolean;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const selectedProject = projectGroups.find((group) => group.key === selectedProjectKey);
   const writableEnvironments = useEnvironmentsWithScope(selectedTargets, AuthSettingsWriteScope);
@@ -127,7 +127,6 @@ export function AutoSettleSettingsRows(props: {
     patch: Partial<AutoSettleSettings> & {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
-      providerSessionIdleTimeoutMinutes?: number | null;
     },
   ) => props.write(patch);
 
@@ -153,67 +152,36 @@ export function AutoSettleSettingsRows(props: {
   return (
     <View className="gap-6">
       {!projectSelected ? (
-        <SettingsSection title={gt("Usage limits")}>
+        <SettingsSection title={gt`Usage limits`}>
           <SettingsSwitchRow
             icon="clock"
-            label={gt("Resume after usage limits")}
-            subtitle={gt(
-              "Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.",
-            )}
+            label={gt`Resume after usage limits`}
+            subtitle={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
             value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
             disabled={disabledFor("autoResumeLimitedThreads")}
             onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
           />
           <SettingsSwitchRow
             icon="clock"
-            label={gt("Snooze until limits reset")}
-            subtitle={gt(
-              "Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.",
-            )}
+            label={gt`Snooze until limits reset`}
+            subtitle={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
             value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
           />
         </SettingsSection>
       ) : null}
-      {!projectSelected &&
-      displayTargets.every(
-        (target) =>
-          target.environment.serverConfig.environment.capabilities.providerSessionIdleTimeout ===
-          true,
-      ) ? (
-        <SettingsSection title={gt("Release idle agents")}>
-          <Text className="px-4 text-sm text-foreground-muted">
-            <T>
-              Free memory while idle. Conversations resume when you send a message. Active turns and
-              background work delay release.
-            </T>
-          </Text>
-          {IDLE_TIMEOUT_OPTIONS.map((option, index) => (
-            <SettingsChoiceRow
-              key={option.value ?? "never"}
-              label={m(option.label)}
-              separated={index > 0}
-              disabled={disabled}
-              selected={displayTargets.every(
-                (target) => target.settings.providerSessionIdleTimeoutMinutes === option.value,
-              )}
-              onPress={() => writeToAll({ providerSessionIdleTimeoutMinutes: option.value })}
-            />
-          ))}
-        </SettingsSection>
-      ) : null}
-      <SettingsSection title={gt("Auto-settle")}>
+      <SettingsSection title={gt`Auto-settle`}>
         <SettingsSwitchRow
           icon="arrow.triangle.branch"
-          label={gt("Auto-settle merged threads")}
+          label={gt`Auto-settle merged threads`}
           value={referenceSettings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => writeToAll({ sidebarAutoSettleOnMerge: value })}
         />
         <SettingsSwitchRow
           icon="clock"
-          label={gt("Auto-settle inactive threads")}
+          label={gt`Auto-settle inactive threads`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -235,7 +203,7 @@ export function AutoSettleSettingsRows(props: {
         ) : null}
       </SettingsSection>
       {!props.pending && mismatches.length > 0 ? (
-        <SettingsSection title={gt("Across environments")}>
+        <SettingsSection title={gt`Across environments`}>
           <View className="gap-3 p-4">
             <Text className="text-base text-foreground">
               <T>Auto-settle defaults differ</T>
@@ -244,7 +212,7 @@ export function AutoSettleSettingsRows(props: {
               {mismatches.map((mismatch) => mismatch.label).join(", ")}
             </Text>
             <Button
-              label={gt("Apply auto-settle defaults")}
+              label={gt`Apply auto-settle defaults`}
               tone="secondary"
               disabled={disabledFor("sidebarAutoSettleOnMerge", "sidebarAutoSettleAfterDays")}
               onPress={() => writeToAll(autoSettlePatch)}
@@ -257,8 +225,8 @@ export function AutoSettleSettingsRows(props: {
 }
 
 const WORKING_SHELF_POSITION_OPTIONS = [
-  { value: "top", label: msg("Top", { $context: "Working section position" }) },
-  { value: "bottom", label: msg("Bottom", { $context: "Working section position" }) },
+  { value: "top", label: msg({ context: "Working section position" })`Top` },
+  { value: "bottom", label: msg({ context: "Working section position" })`Bottom` },
 ] as const;
 
 export function WorkingSectionSettings() {
@@ -275,10 +243,10 @@ export function WorkingSectionSettings() {
 
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Sidebar")}>
+      <SettingsSection title={gt`Sidebar`}>
         <SettingsSwitchRow
           icon="bolt.circle"
-          label={gt("Working section")}
+          label={gt`Working section`}
           value={workingShelfEnabled}
           onValueChange={(value) => {
             void savePreferences({ workingShelfEnabled: value });
@@ -292,7 +260,7 @@ export function WorkingSectionSettings() {
           be moved.
         </T>
       </Text>
-      <SettingsSection title={gt("Working section position")}>
+      <SettingsSection title={gt`Working section position`}>
         {WORKING_SHELF_POSITION_OPTIONS.map((option, index) => (
           <SettingsChoiceRow
             key={option.value}
@@ -315,7 +283,7 @@ export function WorkingSectionSettings() {
 
 const COMPOSER_USAGE_LIMITS_OPTIONS: ReadonlyArray<{
   readonly value: ComposerUsageLimitsDisplay;
-  readonly label: string;
+  readonly label: string | Msg;
   readonly description: string;
 }> = [
   {
@@ -330,7 +298,7 @@ const COMPOSER_USAGE_LIMITS_OPTIONS: ReadonlyArray<{
   },
   {
     value: "off",
-    label: msg("Off", { $context: "composer usage limits display" }),
+    label: msg({ context: "composer usage limits display" })`Off`,
     description: msg("Keep the composer free of limits."),
   },
 ];
@@ -351,7 +319,7 @@ export function ComposerUsageLimitsSection() {
 
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Usage limits in composer")}>
+      <SettingsSection title={gt`Usage limits in composer`}>
         {COMPOSER_USAGE_LIMITS_OPTIONS.map((option, index) => (
           <SettingsChoiceRow
             key={option.value}
@@ -384,11 +352,11 @@ export function NewThreadSettingsSection() {
     AsyncResult.isSuccess(preferences) && preferences.value.useLastProjectForNewThreads !== false;
 
   return (
-    <SettingsSection title={gt("New threads")}>
+    <SettingsSection title={gt`New threads`}>
       <SettingsSwitchRow
         icon="square.and.pencil"
-        label={gt("Use last project")}
-        subtitle={gt("Start new threads in the last project you used on this device.")}
+        label={gt`Use last project`}
+        subtitle={gt`Start new threads in the last project you used on this device.`}
         value={useLastProject}
         onValueChange={(value) => {
           void savePreferences({ useLastProjectForNewThreads: value });
@@ -445,11 +413,11 @@ function AgentFeedbackSection() {
             key={environment.environmentId}
             title={
               supported.length === 1
-                ? gt("Beta: Agent feedback")
-                : gt("Beta: Agent feedback · {label}", { label: environment.label })
+                ? gt`Beta: Agent feedback`
+                : gt`Beta: Agent feedback · ${{ label: environment.label }}`
             }
             {...(managed
-              ? { footer: gt("Managed by {organization}.", { organization: policy?.organization }) }
+              ? { footer: gt`Managed by ${{ organization: policy?.organization }}.` }
               : {})}
           >
             {AGENT_FEEDBACK_CHOICES.map((choice, index) => (
@@ -511,7 +479,7 @@ function MachineBetaSection({
   if (supported.length === 0) return null;
   return (
     <View className="gap-3">
-      <SettingsSection title={gt("Beta: {feature}", { feature: title })}>
+      <SettingsSection title={gt`Beta: ${{ feature: title }}`}>
         {supported.map((environment) => {
           const policy = environment.serverConfig?.managedPolicy;
           const managed = isManagedSettingPath(policy, setting);
@@ -522,9 +490,7 @@ function MachineBetaSection({
               label={environment.label}
               {...(managed
                 ? {
-                    subtitle: gt("Managed by {organization}.", {
-                      organization: policy?.organization,
-                    }),
+                    subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
                   }
                 : {})}
               value={environment.serverConfig?.settings[setting] === true}

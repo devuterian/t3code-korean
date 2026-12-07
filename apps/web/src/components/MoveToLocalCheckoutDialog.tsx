@@ -88,23 +88,23 @@ function PreviewBody(props: { readonly preview: ThreadMoveToLocalCheckoutPreview
   const more = preview.files.length - shown.length + preview.filesOmitted;
   return (
     <div className="grid gap-4 px-6">
-      <Section label={gt("Where")}>
+      <Section label={gt`Where`}>
         <div className="grid gap-1 rounded-md border border-border/60 p-2.5">
-          <PathRow icon={<FolderGitIcon />} label={gt("Worktree")} path={preview.worktreePath} />
+          <PathRow icon={<FolderGitIcon />} label={gt`Worktree`} path={preview.worktreePath} />
           <ArrowDownIcon className="ms-0.5 size-3.5 text-muted-foreground" aria-hidden="true" />
           <PathRow
             icon={<FolderIcon />}
-            label={gt("Project folder")}
+            label={gt`Project folder`}
             path={preview.localCheckoutPath}
           />
         </div>
       </Section>
       {preview.branch !== null ? (
-        <Section label={gt("Branch")}>
+        <Section label={gt`Branch`}>
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
             <GitBranchIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <code className="text-xs">{preview.currentLocalBranch ?? gt("detached HEAD")}</code>
-            <ArrowRightIcon className="size-3.5 text-muted-foreground" aria-label={gt("becomes")} />
+            <code className="text-xs">{preview.currentLocalBranch ?? gt`detached HEAD`}</code>
+            <ArrowRightIcon className="size-3.5 text-muted-foreground" aria-label={gt`becomes`} />
             <code className="font-medium text-xs">{preview.branch}</code>
             {distance !== null ? (
               <span className="text-muted-foreground text-xs">· {distance}</span>
@@ -112,9 +112,9 @@ function PreviewBody(props: { readonly preview: ThreadMoveToLocalCheckoutPreview
           </div>
         </Section>
       ) : null}
-      <Section label={gt("Comes along")}>
+      <Section label={gt`Comes along`}>
         {changes === null ? (
-          <p className="text-sm">{gt("No uncommitted changes. Only the branch switches.")}</p>
+          <p className="text-sm">{gt`No uncommitted changes. Only the branch switches.`}</p>
         ) : (
           <Collapsible>
             <CollapsibleTrigger className="group flex items-center gap-1 text-sm">
@@ -140,22 +140,18 @@ function PreviewBody(props: { readonly preview: ThreadMoveToLocalCheckoutPreview
                   </li>
                 ))}
                 {more > 0 ? (
-                  <li className="text-muted-foreground text-xs">
-                    {gt("and {more} more", { more })}
-                  </li>
+                  <li className="text-muted-foreground text-xs">{gt`and ${{ more }} more`}</li>
                 ) : null}
               </ul>
             </CollapsiblePanel>
           </Collapsible>
         )}
       </Section>
-      <Section label={gt("Stays behind")}>
+      <Section label={gt`Stays behind`}>
         <p className="text-muted-foreground text-sm">
           {preview.worktreeOnDisk
-            ? gt(
-                "The worktree folder keeps its own copy of these changes, on a detached HEAD. Ignored files there, like node_modules or .env, don't come along. Delete the folder once you no longer need it.",
-              )
-            : gt("The worktree folder is already gone, so only the branch moves.")}
+            ? gt`The worktree folder keeps its own copy of these changes, on a detached HEAD. Ignored files there, like node_modules or .env, don't come along. Delete the folder once you no longer need it.`
+            : gt`The worktree folder is already gone, so only the branch moves.`}
         </p>
       </Section>
     </div>
@@ -165,7 +161,7 @@ function PreviewBody(props: { readonly preview: ThreadMoveToLocalCheckoutPreview
 function LoadingBody() {
   const gt = useGT();
   return (
-    <div className="grid gap-3 px-6" aria-busy="true" aria-label={gt("Checking what would move")}>
+    <div className="grid gap-3 px-6" aria-busy="true" aria-label={gt`Checking what would move`}>
       <Skeleton className="h-16" shape="card" />
       <Skeleton className="h-4 w-2/3" />
       <Skeleton className="h-4 w-1/2" />
@@ -236,22 +232,22 @@ export function MoveToLocalCheckoutDialog(props: {
     <AlertDialog open={open} onOpenChange={(next) => !pending && props.onOpenChange(next)}>
       <AlertDialogPopup className="sm:max-w-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle>{gt("Move to the local checkout")}</AlertDialogTitle>
+          <AlertDialogTitle>{gt`Move to the local checkout`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {gt("The thread continues in the project folder from its next message.")}
+            {gt`The thread continues in the project folder from its next message.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {blocker !== null || state.status === "failed" ? (
           <div className="px-6">
             <Alert variant="error">
               <TriangleAlertIcon />
-              <AlertTitle>{gt("Can't move yet")}</AlertTitle>
+              <AlertTitle>{gt`Can't move yet`}</AlertTitle>
               <AlertDescription>
                 {blocker?.message ?? (state.status === "failed" ? state.message : null)}
               </AlertDescription>
               <AlertAction>
                 <Button size="xs" variant="outline" onClick={() => query.refresh()}>
-                  {gt("Check again")}
+                  {gt`Check again`}
                 </Button>
               </AlertAction>
             </Alert>
@@ -261,9 +257,9 @@ export function MoveToLocalCheckoutDialog(props: {
           <div className="px-6">
             <Alert variant="warning">
               <TriangleAlertIcon />
-              <AlertTitle>{gt("An earlier move didn't finish")}</AlertTitle>
+              <AlertTitle>{gt`An earlier move didn't finish`}</AlertTitle>
               <AlertDescription>
-                {gt("Moving now first undoes what it left behind, then moves the thread.")}
+                {gt`Moving now first undoes what it left behind, then moves the thread.`}
               </AlertDescription>
             </Alert>
           </div>
@@ -275,10 +271,10 @@ export function MoveToLocalCheckoutDialog(props: {
         ) : null}
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" size="sm" disabled={pending} />}>
-            {gt("Cancel")}
+            {gt`Cancel`}
           </AlertDialogClose>
           <Button size="sm" disabled={!canMove} onClick={() => void confirm()}>
-            {pending ? gt("Moving…") : gt("Move")}
+            {pending ? gt`Moving…` : gt`Move`}
           </Button>
         </AlertDialogFooter>
       </AlertDialogPopup>

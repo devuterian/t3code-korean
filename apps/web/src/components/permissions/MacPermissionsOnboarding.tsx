@@ -176,8 +176,8 @@ function MacPermissionsOnboardingDialog({
     if (typeof Notification === "undefined") return;
     // The first notification triggers macOS's own Allow prompt.
     if ((await Notification.requestPermission()) !== "granted") return;
-    const notification = new Notification(gt("T3 Code notifications are on"), {
-      body: gt("You'll get an alert like this when a turn finishes."),
+    const notification = new Notification(gt`T3 Code notifications are on`, {
+      body: gt`You'll get an alert like this when a turn finishes.`,
       silent: true,
     });
     notification.addEventListener("click", () => window.focus());
@@ -257,15 +257,11 @@ function MacPermissionsOnboardingDialog({
     >
       <WizardPopup>
         <WizardHeader
-          title={gt("Allow T3 Code permissions")}
+          title={gt`Allow T3 Code permissions`}
           description={
             reason === "lost"
-              ? gt(
-                  "Some permissions were turned off, often after an app update. Allow them again to keep everything working.",
-                )
-              : gt(
-                  "Allow these now so agents and capture don't stop to ask later. You can change them anytime in System Settings.",
-                )
+              ? gt`Some permissions were turned off, often after an app update. Allow them again to keep everything working.`
+              : gt`Allow these now so agents and capture don't stop to ask later. You can change them anytime in System Settings.`
           }
         />
         <WizardPanel>
@@ -280,21 +276,19 @@ function MacPermissionsOnboardingDialog({
                     <p className="font-medium">{m(copy.title)}</p>
                     <p className="text-xs text-muted-foreground">
                       {waitingOn === id
-                        ? gt(
-                            "Drag T3 Code into the list in System Settings, or turn on its switch.",
-                          )
+                        ? gt`Drag T3 Code into the list in System Settings, or turn on its switch.`
                         : m(copy.description)}
                     </p>
                   </div>
                   {status === "granted" ? (
                     id === "notifications" ? (
                       <Button size="xs" variant="ghost" onClick={() => void request(id)}>
-                        {gt("Open settings")}
+                        {gt`Open settings`}
                       </Button>
                     ) : (
                       <span role="status" className="flex items-center gap-1 text-xs text-success">
                         <CircleCheckIcon className="size-4" aria-hidden="true" />
-                        {gt("Allowed")}
+                        {gt`Allowed`}
                       </span>
                     )
                   ) : (
@@ -304,7 +298,7 @@ function MacPermissionsOnboardingDialog({
                       disabled={busy !== null}
                       onClick={() => void request(id)}
                     >
-                      {status === "denied" ? gt("Open settings") : gt("Allow")}
+                      {status === "denied" ? gt`Open settings` : gt`Allow`}
                     </Button>
                   )}
                 </div>
@@ -321,18 +315,18 @@ function MacPermissionsOnboardingDialog({
           leading={
             allGranted ? null : (
               <Button variant="ghost" onClick={close}>
-                {gt("Later")}
+                {gt`Later`}
               </Button>
             )
           }
         >
           {allGranted ? (
-            <Button onClick={close}>{gt("Done")}</Button>
+            <Button onClick={close}>{gt`Done`}</Button>
           ) : waitingOn ? (
-            <Button onClick={() => walk && void advance(walk.asked)}>{gt("Next")}</Button>
+            <Button onClick={() => walk && void advance(walk.asked)}>{gt`Next`}</Button>
           ) : (
             <Button disabled={busy !== null} onClick={() => void advance(new Set())}>
-              {gt("Allow all")}
+              {gt`Allow all`}
             </Button>
           )}
         </WizardFooter>

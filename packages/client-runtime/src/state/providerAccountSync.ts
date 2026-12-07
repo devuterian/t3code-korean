@@ -18,8 +18,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import type { Atom } from "effect/reactivity";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -109,7 +108,7 @@ const isSettingsError = Schema.is(ServerSettingsError);
 export function providerAccountSyncFailureMessage(
   failure: "interrupted" | "unknown",
   stage: "export" | "import",
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   if (failure === "unknown") return resolve(msg("Couldn't sync this account. Try again."));
   return stage === "export"

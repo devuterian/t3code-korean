@@ -31,6 +31,8 @@ import { expandHomePath } from "../os-jank.ts";
 import { baseDirFlag } from "./config.ts";
 import { readSettingsObject, resolveCliServerPaths, updateSettingsObject } from "./settingsFile.ts";
 
+export { readSettingsObject };
+
 const decodeThemeFileJsonExit = Schema.decodeUnknownExit(
   Schema.fromJsonString(EnvironmentThemeFile),
 );
@@ -141,7 +143,7 @@ export class ThemeTargetMissingError extends Schema.TaggedError<ThemeTargetMissi
   }
 }
 
-const resolveThemePaths = Effect.fn(function* (explicitBaseDir: Option.Option<string>) {
+export const resolveSettingsPaths = Effect.fn(function* (explicitBaseDir: Option.Option<string>) {
   const derivedPaths = yield* resolveCliServerPaths(explicitBaseDir);
   return {
     settingsPath: derivedPaths.settingsPath,
@@ -149,19 +151,28 @@ const resolveThemePaths = Effect.fn(function* (explicitBaseDir: Option.Option<st
   };
 });
 
-const writeDefaultTheme = (input: { readonly settingsPath: string; readonly themeId: string }) =>
-  updateSettingsObject(input.settingsPath, (settings) =>
-    Effect.map(DateTime.now, (now) =>
-      input.themeId.length > 0
-        ? // The timestamp lets clients reapply the same theme.
-          { ...settings, defaultTheme: input.themeId, defaultThemeSetAt: DateTime.formatIso(now) }
-        : Object.fromEntries(
-            Object.entries(settings).filter(
-              ([key]) => key !== "defaultTheme" && key !== "defaultThemeSetAt",
-            ),
+/** Rewrites only the keys `update` changes; a running server picks the file up as it is saved. */
+export const updateSettingsFile = (
+  settingsPath: string,
+  update: (settings: Readonly<Record<string, unknown>>) => Record<string, unknown>,
+) => updateSettingsObject(settingsPath, (settings) => Effect.succeed(update(settings)));
+
+const writeDefaultTheme = Effect.fn(function* (input: {
+  readonly settingsPath: string;
+  readonly themeId: string;
+}) {
+  const setAt = DateTime.formatIso(yield* DateTime.now);
+  yield* updateSettingsFile(input.settingsPath, (settings) =>
+    input.themeId.length > 0
+      ? // The timestamp lets clients reapply the same theme.
+        { ...settings, defaultTheme: input.themeId, defaultThemeSetAt: setAt }
+      : Object.fromEntries(
+          Object.entries(settings).filter(
+            ([key]) => key !== "defaultTheme" && key !== "defaultThemeSetAt",
           ),
-    ),
+        ),
   );
+});
 
 const publishThemeFile = Effect.fn(function* (input: {
   readonly themesDir: string;
@@ -368,7 +379,7 @@ const themeSetCommand = Command.make("set", {
       if (target.length === 0) {
         return yield* new ThemeTargetMissingError();
       }
-      const paths = yield* resolveThemePaths(flags.baseDir);
+      const paths = yield* resolveSettingsPaths(flags.baseDir);
 
       // A bare theme id must not publish a same-named file that happens to exist in cwd.
       const looksLikePath =
@@ -433,7 +444,7 @@ const themeClearCommand = Command.make("clear", { baseDir: baseDirFlag }).pipe(
   Command.withDescription("Remove the environment's theme; clients keep what they have."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const paths = yield* resolveThemePaths(flags.baseDir);
+      const paths = yield* resolveSettingsPaths(flags.baseDir);
       yield* writeDefaultTheme({ settingsPath: paths.settingsPath, themeId: "" });
       yield* Console.log(`Environment theme cleared in ${paths.settingsPath}.\n`);
     }),
@@ -444,7 +455,7 @@ const themeShowCommand = Command.make("show", { baseDir: baseDirFlag }).pipe(
   Command.withDescription("Show the environment's theme and its published themes."),
   Command.withHandler((flags) =>
     Effect.gen(function* () {
-      const paths = yield* resolveThemePaths(flags.baseDir);
+      const paths = yield* resolveSettingsPaths(flags.baseDir);
       const { settings } = yield* readSettingsObject(paths.settingsPath);
       const defaultTheme =
         typeof settings.defaultTheme === "string" && settings.defaultTheme.length > 0

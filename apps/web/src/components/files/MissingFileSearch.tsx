@@ -75,13 +75,13 @@ export function MissingFileSearch(props: {
         disabled={status === "searching"}
         onClick={() => void search()}
       >
-        {status === "searching" ? gt("Searching…") : gt("Search projects for file")}
+        {status === "searching" ? gt`Searching…` : gt`Search projects for file`}
       </Button>
       {status === "missing" || status === "failed" ? (
         <p role="status" className="text-muted-foreground">
           {status === "missing"
-            ? gt("No unique matching file found.")
-            : gt("File search failed. Try again.")}
+            ? gt`No unique matching file found.`
+            : gt`File search failed. Try again.`}
         </p>
       ) : null}
     </div>

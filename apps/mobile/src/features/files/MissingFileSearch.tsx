@@ -69,18 +69,18 @@ export function MissingFileSearch(props: {
   };
   return (
     <EmptyState
-      title={gt("File unavailable")}
+      title={gt`File unavailable`}
       detail={
         status === "searching"
-          ? gt("Searching…")
+          ? gt`Searching…`
           : status === "missing"
-            ? gt("No unique matching file found.")
+            ? gt`No unique matching file found.`
             : status === "failed"
-              ? gt("File search failed. Try again.")
-              : gt("The file could not be loaded. Please try again.")
+              ? gt`File search failed. Try again.`
+              : gt`The file could not be loaded. Please try again.`
       }
       {...(query !== null && status !== "searching"
-        ? { actionLabel: gt("Search projects for file"), onAction: () => void search() }
+        ? { actionLabel: gt`Search projects for file`, onAction: () => void search() }
         : {})}
     />
   );

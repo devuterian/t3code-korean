@@ -49,22 +49,22 @@ export function ComposerUsageLimitsText(props: {
 
   if (!summary || props.mode === "off") return null;
   const kindLabel = (part: ComposerUsagePart) =>
-    part.kind === "session" ? gt("Session") : gt("Weekly");
+    part.kind === "session" ? gt`Session` : gt`Weekly`;
   const description = summary.parts
     .map((part) => {
       const kind = kindLabel(part);
-      if (part.percent === null) return gt("{kind}: Reset, waiting for a new reading", { kind });
+      if (part.percent === null) return gt`${{ kind }}: Reset, waiting for a new reading`;
       const percent = part.percent;
       return props.mode === "used"
-        ? gt("{kind}: {percent}% used", { kind, percent })
-        : gt("{kind}: {percent}% left", { kind, percent });
+        ? gt`${{ kind }}: ${{ percent }}% used`
+        : gt`${{ kind }}: ${{ percent }}% left`;
     })
     .join(", ");
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={gt("Usage limits: {description}", { description })}
+      accessibilityLabel={gt`Usage limits: ${{ description }}`}
       hitSlop={6}
       onPress={props.onPress}
       className="shrink-0 px-1.5 py-1 active:opacity-60"
@@ -81,7 +81,7 @@ export function ComposerUsageLimitsText(props: {
             </Text>
           </Text>
         ))}
-        {props.mode === "used" ? ` ${gt("used")}` : null}
+        {props.mode === "used" ? ` ${gt`used`}` : null}
       </Text>
     </Pressable>
   );

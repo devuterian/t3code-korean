@@ -72,9 +72,11 @@ import {
 import {
   makeClaudeCapabilitiesCacheKey,
   makeClaudeContinuationGroupKey,
+  makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
   resolveClaudeRuntime,
 } from "./ClaudeHome.ts";
+import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { hasClaudeAuthenticationOverride } from "./ClaudeSkills.ts";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
@@ -155,10 +157,10 @@ export const ClaudeDriver: ProviderDriver<
       stateDir,
     });
     const { config: effectiveConfig, environment: processEnv, configDir } = runtime;
-    const auth =
+    const cliAuth =
       runtime.mode === "cli" ? yield* makeClaudeCliAuth({ instanceId, runtime }) : undefined;
     const withAccess = <A, E, R>(task: Effect.Effect<A, E, R>) =>
-      auth?.withAccess ? auth.withAccess(task) : task;
+      cliAuth?.withAccess ? cliAuth.withAccess(task) : task;
     const fallbackContinuationIdentity = defaultProviderContinuationIdentity({
       driverKind: DRIVER_KIND,
       instanceId,
@@ -179,28 +181,25 @@ export const ClaudeDriver: ProviderDriver<
         ? configDir
         : undefined,
     );
-    const stampIdentity = withInstanceIdentity({
+    const stampInstanceIdentity = withInstanceIdentity({
       instanceId,
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
       continuationGroupKey,
     });
+    // The vendor install script puts `claude` where the default binary path finds it.
+    const canInstall = ["", "claude"].includes(config.binaryPath.trim());
+    const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
+      ...stampInstanceIdentity(provider),
+      setup: { canAuthenticate: true, canInstall },
+    });
 
     const stampSnapshot = (draft: Parameters<typeof stampIdentity>[0]) =>
       stampIdentity({
         ...draft,
-        ...(auth
-          ? {
-              setup: {
-                ...draft.setup,
-                canAuthenticate: true,
-                canInstall: draft.setup?.canInstall ?? false,
-              },
-              ...(draft.auth.status === "unauthenticated"
-                ? { message: "Sign in with Claude Code in provider settings." }
-                : {}),
-            }
+        ...(cliAuth && draft.auth.status === "unauthenticated"
+          ? { message: "Sign in with Claude Code in provider settings." }
           : {}),
       });
     const scopedLimitNames = yield* makeClaudeScopedLimitNames;
@@ -514,6 +513,7 @@ export const ClaudeDriver: ProviderDriver<
       checkProvider,
       checkUsageLimits,
       invalidateUsageCache: Cache.invalidateAll(capabilitiesProbeCache),
+      awaitEnrichmentOnRefresh: true,
       enrichSnapshot: ({ settings, snapshot, publishSnapshot }) =>
         resolveMaintenance().pipe(
           Effect.flatMap((maintenanceCapabilities) =>
@@ -545,8 +545,8 @@ export const ClaudeDriver: ProviderDriver<
     );
     readCurrentSnapshot = snapshot.getSnapshot;
 
-    if (auth) {
-      yield* auth.subscribe("claude-cli-snapshot").pipe(
+    if (cliAuth) {
+      yield* cliAuth.subscribe("claude-cli-snapshot").pipe(
         Stream.filter(
           (state) =>
             ["succeeded", "failed", "cancelled"].includes(state.phase) ||
@@ -566,7 +566,7 @@ export const ClaudeDriver: ProviderDriver<
         Effect.scoped,
         Effect.mapError((cause) => new TextGenerationError({ operation, detail: cause.detail })),
       );
-    const textGeneration: ProviderInstance["textGeneration"] = auth
+    const textGeneration: ProviderInstance["textGeneration"] = cliAuth
       ? {
           generateCommitMessage: (input) =>
             protect("generateCommitMessage", nativeGeneration.generateCommitMessage(input)),
@@ -585,6 +585,18 @@ export const ClaudeDriver: ProviderDriver<
             ),
         }
       : nativeGeneration;
+    const auth =
+      cliAuth ??
+      (yield* makeClaudeAuth({
+        instanceId,
+        credentialKey: continuationGroupKey,
+        binaryPath: effectiveConfig.binaryPath,
+        environment: yield* makeClaudeEnvironment(effectiveConfig, processEnv),
+        onChanged: Cache.invalidateAll(capabilitiesProbeCache).pipe(
+          Effect.andThen(snapshot.refresh),
+          Effect.ignore,
+        ),
+      }));
 
     // Same rules as Codex: serialised on the config directory that holds the
     // login, one request id kept until Claude answers (a cooldown or rate
@@ -685,7 +697,6 @@ export const ClaudeDriver: ProviderDriver<
           ),
         ),
       },
-      ...(auth ? { auth } : {}),
       invalidateCaches: Cache.invalidateAll(capabilitiesProbeCache),
       workspaceRescans: Stream.fromQueue(workspaceRescans),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.
@@ -723,6 +734,7 @@ export const ClaudeDriver: ProviderDriver<
       orchestrationAdapter,
       textGeneration,
       consumeResetCredit,
+      auth,
     } satisfies ProviderInstance;
   }),
 };

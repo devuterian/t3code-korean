@@ -152,7 +152,7 @@ function CitationCommentFields({
         aria-label={label}
         aria-description={description}
         aria-invalid={commentTooLong || undefined}
-        placeholder={gt("Add an optional comment...")}
+        placeholder={gt`Add an optional comment...`}
         rows={2}
         dir={textDirection(comment)}
         className="field-sizing-content block max-h-40 min-h-16 w-full resize-none bg-transparent px-1 py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
@@ -162,6 +162,7 @@ function CitationCommentFields({
           if (
             event.key === "Enter" &&
             !event.shiftKey &&
+            !event.altKey &&
             !event.nativeEvent.isComposing &&
             event.keyCode !== 229
           ) {
@@ -204,7 +205,7 @@ function CitationCommentFields({
             onPointerDown={(event) => event.preventDefault()}
             onClick={submit}
           >
-            {commentTooLong ? gt("Shorten comment") : submitLabel}
+            {commentTooLong ? gt`Shorten comment` : submitLabel}
           </Button>
         </div>
       </div>

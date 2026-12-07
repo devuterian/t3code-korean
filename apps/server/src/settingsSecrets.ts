@@ -20,7 +20,6 @@ import {
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@t3tools/provider-acp-registry/client";
 import { cursorClient } from "@t3tools/provider-cursor/client";
-import { grokClient } from "@t3tools/provider-grok/client";
 import { kiroClient } from "@t3tools/provider-kiro/client";
 import { museClient } from "@t3tools/provider-muse/client";
 import { openCodeClient } from "@t3tools/provider-opencode/client";
@@ -43,15 +42,9 @@ const providerSettingsSchemas = [
   ["codex", CodexSettings],
   ["claudeAgent", ClaudeSettings],
   ["antigravity", AntigravitySettings],
-  ...[
-    cursorClient,
-    grokClient,
-    kiroClient,
-    museClient,
-    openCodeClient,
-    piClient,
-    acpRegistryClient,
-  ].map((definition) => [definition.driverKind, definition.settingsSchema] as const),
+  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
+    (definition) => [definition.driverKind, definition.settingsSchema] as const,
+  ),
 ] as const;
 
 const providerFieldPolicies = new Map<string, ProviderSettingsFieldPolicy>(

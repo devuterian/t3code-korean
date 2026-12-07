@@ -39,7 +39,7 @@ export function ProviderPoolsSettings({
     return (
       <SettingsPageContainer>
         <p className="text-sm text-muted-foreground">
-          {gt("This environment's server is too old for account pools. Update it to use them.")}
+          {gt`This environment's server is too old for account pools. Update it to use them.`}
         </p>
       </SettingsPageContainer>
     );
@@ -49,15 +49,13 @@ export function ProviderPoolsSettings({
     <SettingsPageContainer className="gap-8">
       <SettingsSection id={id} title={title}>
         <SettingsRow
-          title={gt("Share the work across accounts")}
-          description={gt(
-            "Pool two or more accounts of the same provider. The model picker then shows one entry for the provider, each turn runs on an account that still has quota, and a turn that hits a usage limit continues on another account. A conversation stays on its account while that account is available. Switching Claude accounts continues from a summary of the conversation; accounts that share one Codex home carry on natively.",
-          )}
+          title={gt`Share the work across accounts`}
+          description={gt`Pool two or more accounts of the same provider. The model picker then shows one entry for the provider, each turn runs on an account that still has quota, and a turn that hits a usage limit continues on another account. A conversation stays on its account while that account is available. Switching Claude accounts continues from a summary of the conversation; accounts that share one Codex home carry on natively.`}
         />
       </SettingsSection>
       {cards.length === 0 ? (
         <p className="px-3 text-sm text-muted-foreground sm:px-4">
-          {gt("Add a second account for a provider on the Providers page to pool them.")}
+          {gt`Add a second account for a provider on the Providers page to pool them.`}
         </p>
       ) : (
         cards.map((card) => {
@@ -72,19 +70,16 @@ export function ProviderPoolsSettings({
           return (
             <SettingsSection key={card.driver} title={card.label}>
               <SettingsRow
-                title={gt("Pool these accounts")}
+                title={gt`Pool these accounts`}
                 description={
                   card.canEnable
-                    ? gt(
-                        "One {provider} entry in the model picker, with turns routed across the ticked accounts.",
-                        { provider: card.label },
-                      )
-                    : gt("Tick at least two accounts to turn the pool on.")
+                    ? gt`One ${{ provider: card.label }} entry in the model picker, with turns routed across the ticked accounts.`
+                    : gt`Tick at least two accounts to turn the pool on.`
                 }
                 status={card.modelCoverage ? modelCoverageLabel(card.modelCoverage, m) : undefined}
                 control={
                   <Switch
-                    aria-label={gt("Pool {provider} accounts", { provider: card.label })}
+                    aria-label={gt`Pool ${{ provider: card.label }} accounts`}
                     checked={card.enabled}
                     disabled={!canManage || (!card.canEnable && !card.enabled)}
                     onCheckedChange={(enabled) => update({ type: "enabled", enabled })}
@@ -116,10 +111,7 @@ export function ProviderPoolsSettings({
                   }
                   control={
                     <Checkbox
-                      aria-label={gt("Include {account} in the {provider} pool", {
-                        account: candidate.displayName,
-                        provider: card.label,
-                      })}
+                      aria-label={gt`Include ${{ account: candidate.displayName }} in the ${{ provider: card.label }} pool`}
                       checked={candidate.ticked}
                       disabled={!canManage}
                       onCheckedChange={(ticked) =>

@@ -201,7 +201,7 @@ function RegionSelector(props: {
         <GestureDetector gesture={gesture}>
           <View
             accessible
-            accessibilityLabel={gt("Image. Drag over a part or tap a point to cite.")}
+            accessibilityLabel={gt`Image. Drag over a part or tap a point to cite.`}
             style={{
               position: "absolute",
               left: fitted.left,
@@ -244,7 +244,7 @@ function RegionSelector(props: {
         <View className="flex-1 items-center justify-center px-6">
           {failed ? (
             <Text className="text-center text-white/80">
-              {gt("This image could not be opened for citing.")}
+              {gt`This image could not be opened for citing.`}
             </Text>
           ) : (
             <ActivityIndicator color="#ffffff" />
@@ -300,8 +300,8 @@ export function ImageRegionCiteModal(props: {
         const draftKey = scopedThreadKey(props.environmentId, props.threadId);
         if (!insertComposerDraftImageCitation(draftKey, cited, citedComment)) {
           Alert.alert(
-            gt("Could not add the region"),
-            gt("Remove some attachments or context from the draft and try again."),
+            gt`Could not add the region`,
+            gt`Remove some attachments or context from the draft and try again.`,
           );
           return;
         }
@@ -310,8 +310,8 @@ export function ImageRegionCiteModal(props: {
       })
       .catch((cause: unknown) => {
         Alert.alert(
-          gt("Could not cite region"),
-          cause instanceof Error ? cause.message : gt("Try again."),
+          gt`Could not cite region`,
+          cause instanceof Error ? cause.message : gt`Try again.`,
         );
       })
       .finally(() => setCiting(false));
@@ -327,7 +327,7 @@ export function ImageRegionCiteModal(props: {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={gt("Cancel")}
+              accessibilityLabel={gt`Cancel`}
               disabled={citing}
               onPress={close}
               className="min-h-11 min-w-11 items-center justify-center"
@@ -335,7 +335,7 @@ export function ImageRegionCiteModal(props: {
               <SymbolView name="xmark" size={20} tintColor="#ffffff" type="monochrome" />
             </Pressable>
             <Text className="flex-1 text-center text-base font-t3-semibold text-white">
-              {region ? gt("Add a comment") : gt("Drag a region or tap a point")}
+              {region ? gt`Add a comment` : gt`Drag a region or tap a point`}
             </Text>
             <View className="min-h-11 min-w-11" />
           </View>
@@ -358,16 +358,16 @@ export function ImageRegionCiteModal(props: {
           >
             <TextInput
               multiline
-              placeholder={gt("Add an optional comment...")}
+              placeholder={gt`Add an optional comment...`}
               value={comment}
               onChangeText={setComment}
               editable={!citing}
               className="max-h-32 min-h-11 flex-1 rounded-[20px] bg-white/10 px-4 py-2.5 text-base text-white"
             />
             <ControlPill
-              accessibilityLabel={gt("Cite region")}
+              accessibilityLabel={gt`Cite region`}
               icon="arrow.up"
-              label={citing ? gt("Citing…") : gt("Cite")}
+              label={citing ? gt`Citing…` : gt`Cite`}
               variant="primary"
               disabled={!image || !region || citing}
               onPress={cite}

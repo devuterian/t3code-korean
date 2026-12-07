@@ -1,61 +1,89 @@
-import { act, createRef, type ReactNode } from "react";
+import { act, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, onTestFinished, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
-const input = vi.hoisted(() => ({
-  values: [] as string[],
-  onChangeText: null as ((text: string) => void) | null,
+const nativeInput = vi.hoisted(() => ({
+  text: "",
+  type: (_text: string) => {},
 }));
-
-vi.mock("react-native", () => ({
-  View: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
-  Pressable: () => null,
-  TextInput: (props: { readonly value: string; readonly onChangeText: (text: string) => void }) => {
-    input.values.push(props.value);
-    input.onChangeText = props.onChangeText;
-    return null;
-  },
-}));
+// Mirrors React Native's TextInput: a commit whose `value` differs from the last native text
+// writes that value to the native field.
+vi.mock("react-native", async () => {
+  const { useLayoutEffect, useState } = await import("react");
+  return {
+    View: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+    Pressable: ({ children, onPress }: { children: React.ReactNode; onPress: () => void }) => (
+      <button onClick={onPress}>{children}</button>
+    ),
+    TextInput: (props: { value: string; onChangeText: (text: string) => void }) => {
+      const [lastNativeText, setLastNativeText] = useState(props.value);
+      nativeInput.type = (text) => {
+        nativeInput.text = text;
+        props.onChangeText(text);
+        setLastNativeText(text);
+      };
+      useLayoutEffect(() => {
+        if (lastNativeText !== props.value) {
+          nativeInput.text = props.value;
+          setLastNativeText(props.value);
+        }
+      }, [lastNativeText, props.value]);
+      return null;
+    },
+  };
+});
 vi.mock("./AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("./useAndroidControlSizing", () => ({
-  useAndroidControlSizing: () => ({ scale: 1, mediumIconSize: 20 }),
+  useAndroidControlSizing: () => ({ scale: 1, mediumIconSize: 24 }),
 }));
 
 import { SearchField } from "./SearchField";
 
-function render(value: string, onChangeText: (text: string) => void) {
-  return (
-    <SearchField
-      inputRef={createRef()}
-      accessibilityLabel="Search"
-      clearAccessibilityLabel="Clear search"
-      placeholder="Search"
-      value={value}
-      onChangeText={onChangeText}
-    />
-  );
-}
-
-it("keeps typed text while the owner's value lags, then follows the owner's own changes", () => {
+it("keeps typed text while late query commits catch up, and applies outside changes", () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const root = createRoot(document.createElement("div"));
-  onTestFinished(() => act(() => root.unmount()));
-  const typed: string[] = [];
-  const onChangeText = (text: string) => typed.push(text);
+  const emitted: string[] = [];
+  let commitQuery: (query: string) => void = () => {};
+  // The workspace header receives the query only after the slow screen commits.
+  function LaggingHeader() {
+    const [query, setQuery] = useState("");
+    commitQuery = setQuery;
+    const inputRef = useRef(null);
+    return (
+      <SearchField
+        inputRef={inputRef}
+        accessibilityLabel="Search threads"
+        clearAccessibilityLabel="Clear search"
+        placeholder="Search"
+        value={query}
+        onChangeText={(text) => emitted.push(text)}
+      />
+    );
+  }
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    act(() => root.render(<LaggingHeader />));
+    for (const text of ["t", "te", "tes", "test"]) act(() => nativeInput.type(text));
+    expect(nativeInput.text).toBe("test");
+    for (const query of ["t", "tes", "test"]) {
+      act(() => commitQuery(query));
+      expect(nativeInput.text).toBe("test");
+    }
 
-  act(() => root.render(render("ㅎ", onChangeText)));
-  // The workspace app bar projects the field out of tree, so the owner's "하" arrives a
-  // render later. The input must not be handed the stale "ㅎ" in between: that rewrites
-  // the native text and ends the IME composition.
-  input.values.length = 0;
-  act(() => input.onChangeText?.("하"));
-  expect(typed).toEqual(["하"]);
-  expect(input.values).toEqual(["하"]);
+    for (const text of ["tes", "te", "t", "", "x"]) act(() => nativeInput.type(text));
+    for (const query of ["tes", "t", ""]) {
+      act(() => commitQuery(query));
+      expect(nativeInput.text).toBe("x");
+    }
+    act(() => commitQuery("x"));
+    expect(nativeInput.text).toBe("x");
 
-  act(() => root.render(render("하", onChangeText)));
-  expect(input.values.at(-1)).toBe("하");
-
-  // A cleared or closed search, or another tab's query, comes from the owner.
-  act(() => root.render(render("", onChangeText)));
-  expect(input.values.at(-1)).toBe("");
+    act(() => commitQuery("saved"));
+    expect(nativeInput.text).toBe("saved");
+    act(() => container.querySelector("button")!.click());
+    expect(nativeInput.text).toBe("");
+    expect(emitted.at(-1)).toBe("");
+  } finally {
+    act(() => root.unmount());
+  }
 });

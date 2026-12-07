@@ -28,9 +28,7 @@ export function limitedUntilLabel(
     return null;
   }
   return resolve(
-    msg("Limited until {time}", {
-      time: formatUpcomingTimestamp(provider.limitedUntil, timestampFormat, nowMs),
-    }),
+    msg`Limited until ${{ time: formatUpcomingTimestamp(provider.limitedUntil, timestampFormat, nowMs) }}`,
   );
 }
 
@@ -61,9 +59,7 @@ function continuationHint(
   );
   if (sharing.length > 0) {
     return resolve(
-      msg("Continues the same conversations as {accounts}", {
-        accounts: sharing.map(resolveProviderInstanceDisplayName).join(", "),
-      }),
+      msg`Continues the same conversations as ${{ accounts: sharing.map(resolveProviderInstanceDisplayName).join(", ") }}`,
     );
   }
   return siblings.some((candidate) => candidate.continuation?.groupKey !== undefined)
@@ -86,9 +82,7 @@ function sameLoginHint(
   );
   return sharing.length > 0
     ? resolve(
-        msg("Same login as {accounts}", {
-          accounts: sharing.map(resolveProviderInstanceDisplayName).join(", "),
-        }),
+        msg`Same login as ${{ accounts: sharing.map(resolveProviderInstanceDisplayName).join(", ") }}`,
       )
     : null;
 }
@@ -162,15 +156,10 @@ export function modelCoverageLabel(
 ): string {
   return coverage.available === coverage.total
     ? resolve(
-        msg("All {total} models are available with the same options in every ticked account", {
-          total: coverage.total,
-        }),
+        msg`All ${{ total: coverage.total }} models are available with the same options in every ticked account`,
       )
     : resolve(
-        msg(
-          "{available} of {total} models are available with the same options in every ticked account",
-          { available: coverage.available, total: coverage.total },
-        ),
+        msg`${{ available: coverage.available }} of ${{ total: coverage.total }} models are available with the same options in every ticked account`,
       );
 }
 

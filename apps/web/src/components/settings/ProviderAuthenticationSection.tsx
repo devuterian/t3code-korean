@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type {
   EnvironmentId,
+  ProviderAuthInteraction,
   ProviderAuthRespondInput,
   ProviderAuthResponse,
   ProviderInstanceId,
@@ -30,6 +31,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { readProviderAuthCallbackMode } from "./providerSignInRouting";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 
@@ -119,25 +121,25 @@ export function ProviderAuthenticationSection({
     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
   const accountDescription = active
     ? auth?.phase === "starting"
-      ? (auth.message ?? (usesCredentials ? gt("Connecting…") : gt("Starting sign-in…")))
+      ? (auth.message ?? (usesCredentials ? gt`Connecting…` : gt`Starting sign-in…`))
       : auth?.phase === "verifying"
         ? usesCredentials
-          ? gt("Checking credentials and loading models…")
-          : gt("Checking your account…")
+          ? gt`Checking credentials and loading models…`
+          : gt`Checking your account…`
         : interaction?.type === "terminal"
-          ? gt("Complete sign-in in the terminal below.")
+          ? gt`Complete sign-in in the terminal below.`
           : interaction?.type === "credentials"
-            ? gt("Enter your credentials below.")
-            : gt("Finish signing in in your browser.")
+            ? gt`Enter your credentials below.`
+            : gt`Finish signing in in your browser.`
     : signedIn
-      ? gt("Signed in.")
+      ? gt`Signed in.`
       : isDiscovering
-        ? gt("Discovering sign-in methods…")
+        ? gt`Discovering sign-in methods…`
         : needsExternalSetup
-          ? gt("No in-app sign-in advertised. Follow the provider's docs to finish setup.")
+          ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
           : usesCredentials
-            ? gt("Connect on {environment} to load models.", { environment: environmentLabel })
-            : gt("Sign in on {environment}.", { environment: environmentLabel });
+            ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
+            : gt`Sign in on ${{ environment: environmentLabel }}.`;
   const statusMessage = auth?.phase === "failed" ? auth.message : null;
   const disabled = readOnly || pending || query.error !== null || isDiscovering;
   const installDisabled =
@@ -192,7 +194,7 @@ export function ProviderAuthenticationSection({
       void ensureLocalApi()
         .shell.openExternal(url)
         .catch(() => {
-          setError(gt("Could not open the sign-in page. Use Open browser or copy the link."));
+          setError(gt`Could not open the sign-in page. Use Open browser or copy the link.`);
         });
     }
   }, [active, auth?.flowId, browserFlowId, interaction, query.error, gt, url]);
@@ -208,6 +210,7 @@ export function ProviderAuthenticationSection({
         environmentId,
         input: {
           instanceId,
+          callbackMode: readProviderAuthCallbackMode(environmentId),
           ...(methodId && auth?.methods?.some((method) => method.id === methodId)
             ? { methodId }
             : {}),
@@ -239,11 +242,11 @@ export function ProviderAuthenticationSection({
         setError(
           failure instanceof Error
             ? (thrownErrorMessage(failure, m) ?? failure.message)
-            : (failureMessage ?? gt("Provider sign-in failed. Try again.")),
+            : (failureMessage ?? gt`Provider sign-in failed. Try again.`),
         );
       }
     } catch {
-      setError(failureMessage ?? gt("Provider sign-in failed. Try again."));
+      setError(failureMessage ?? gt`Provider sign-in failed. Try again.`);
     }
     pendingRef.current = false;
     setPending(false);
@@ -263,7 +266,7 @@ export function ProviderAuthenticationSection({
   async function openBrowser() {
     if (!url || readOnly) return;
     if (!isWebUrl(url)) {
-      setError(gt("This sign-in link is not a web address, so it was not opened."));
+      setError(gt`This sign-in link is not a web address, so it was not opened.`);
       return;
     }
     const requiresConsent = interaction?.type === "browser" && interaction.requiresConsent;
@@ -280,7 +283,7 @@ export function ProviderAuthenticationSection({
       setError(null);
     } catch {
       pending?.close();
-      setError(gt("Could not open the sign-in page. Copy the link and open it in your browser."));
+      setError(gt`Could not open the sign-in page. Copy the link and open it in your browser.`);
     }
   }
 
@@ -291,34 +294,27 @@ export function ProviderAuthenticationSection({
   const installStatus =
     installation?.phase === "downloading"
       ? installation.totalBytes === null
-        ? gt("Downloading Codex CLI ({downloaded} MB).", {
-            downloaded: (installation.downloadedBytes / 1_000_000).toFixed(1),
-          })
-        : gt("Downloading Codex CLI ({downloaded} MB of {total} MB).", {
-            downloaded: (installation.downloadedBytes / 1_000_000).toFixed(1),
-            total: (installation.totalBytes / 1_000_000).toFixed(1),
-          })
+        ? gt`Downloading Codex CLI (${{ downloaded: (installation.downloadedBytes / 1_000_000).toFixed(1) }} MB).`
+        : gt`Downloading Codex CLI (${{ downloaded: (installation.downloadedBytes / 1_000_000).toFixed(1) }} MB of ${{ total: (installation.totalBytes / 1_000_000).toFixed(1) }} MB).`
       : installation?.phase === "extracting"
-        ? gt("Extracting Codex CLI.")
+        ? gt`Extracting Codex CLI.`
         : installation?.phase === "verifying"
-          ? gt("Checking Codex CLI.")
+          ? gt`Checking Codex CLI.`
           : installation?.phase === "succeeded" &&
               installation.source === "local" &&
               !provider.installed
-            ? gt(
-                "This provider cannot use the environment's Codex executable. Install Codex CLI for this provider.",
-              )
+            ? gt`This provider cannot use the environment's Codex executable. Install Codex CLI for this provider.`
             : installation?.phase === "succeeded" && !provider.installed
-              ? gt("Codex CLI is installed. Checking whether this provider can run it.")
+              ? gt`Codex CLI is installed. Checking whether this provider can run it.`
               : installation?.phase === "failed" || installation?.phase === "cancelled"
-                ? (installation.message ?? gt("Codex CLI installation failed."))
+                ? (installation.message ?? gt`Codex CLI installation failed.`)
                 : updateAvailable
-                  ? gt("Codex {version} is available.", { version: installation.version ?? "" })
+                  ? gt`Codex ${{ version: installation.version ?? "" }} is available.`
                   : null;
 
   return (
     <SettingsRow
-      title={gt("Account")}
+      title={gt`Account`}
       description={
         signedIn && !active && provider.auth.email?.trim() ? (
           <span>
@@ -327,9 +323,9 @@ export function ProviderAuthenticationSection({
               <RedactedSensitiveText
                 key={provider.auth.email}
                 value={provider.auth.email}
-                ariaLabel={gt("Toggle account email visibility")}
-                revealTooltip={gt("Click to reveal email")}
-                hideTooltip={gt("Click to hide email")}
+                ariaLabel={gt`Toggle account email visibility`}
+                revealTooltip={gt`Click to reveal email`}
+                hideTooltip={gt`Click to hide email`}
                 className="max-w-full truncate"
               />
             </T>
@@ -359,7 +355,7 @@ export function ProviderAuthenticationSection({
             installation.totalBytes !== null &&
             installation.totalBytes > 0 ? (
               <progress
-                aria-label={gt("Codex CLI download")}
+                aria-label={gt`Codex CLI download`}
                 className="mt-2 block h-1 w-full accent-foreground"
                 value={installation.downloadedBytes}
                 max={installation.totalBytes}
@@ -382,15 +378,15 @@ export function ProviderAuthenticationSection({
                     if (!operationId) return;
                     void run(
                       () => cancelInstall({ environmentId, input: { instanceId, operationId } }),
-                      gt("Could not cancel Codex installation. Try again."),
+                      gt`Could not cancel Codex installation. Try again.`,
                     );
                   }}
                 >
-                  {gt("Cancel installation")}
+                  {gt`Cancel installation`}
                 </Button>
               ) : (
                 <Button size="sm" variant="outline" disabled>
-                  {gt("Installing Codex CLI")}
+                  {gt`Installing Codex CLI`}
                 </Button>
               )
             ) : (
@@ -403,31 +399,31 @@ export function ProviderAuthenticationSection({
                     if (installation.source === "local") {
                       void run(
                         () => startInstall({ environmentId, input: { instanceId } }),
-                        gt("Could not install Codex CLI. Try again."),
+                        gt`Could not install Codex CLI. Try again.`,
                       );
                     } else {
                       void run(
                         () => refreshProviders({ environmentId, input: { instanceId } }),
-                        gt("Could not refresh Codex status. Try again."),
+                        gt`Could not refresh Codex status. Try again.`,
                       );
                     }
                   } else {
                     void run(
                       () => startInstall({ environmentId, input: { instanceId } }),
-                      gt("Could not install Codex CLI. Try again."),
+                      gt`Could not install Codex CLI. Try again.`,
                     );
                   }
                 }}
               >
                 {updateAvailable
-                  ? gt("Update Codex CLI")
+                  ? gt`Update Codex CLI`
                   : installation?.phase === "failed" || installation?.phase === "cancelled"
-                    ? gt("Retry installation")
+                    ? gt`Retry installation`
                     : installation?.phase === "succeeded"
                       ? installation.source === "local"
-                        ? gt("Install Codex CLI")
-                        : gt("Refresh status")
-                      : gt("Install Codex CLI")}
+                        ? gt`Install Codex CLI`
+                        : gt`Refresh status`
+                      : gt`Install Codex CLI`}
               </Button>
             )
           ) : null}
@@ -437,10 +433,10 @@ export function ProviderAuthenticationSection({
               disabled={disabled}
               onValueChange={(value) => setMethodId(value ?? "")}
             >
-              <SelectTrigger size="sm" aria-label={gt("Sign-in method")} className="w-44">
+              <SelectTrigger size="sm" aria-label={gt`Sign-in method`} className="w-44">
                 <SelectValue>
                   {auth?.methods?.find((method) => method.id === methodId)?.name ??
-                    gt("Provider default")}
+                    gt`Provider default`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -468,7 +464,7 @@ export function ProviderAuthenticationSection({
               <SharedTooltipTrigger
                 render={
                   <Button
-                    aria-label={gt("Copy sign-in link")}
+                    aria-label={gt`Copy sign-in link`}
                     size="icon-sm"
                     variant="ghost-muted"
                     disabled={disabled}
@@ -488,7 +484,7 @@ export function ProviderAuthenticationSection({
                         await copied;
                         if (interaction?.type === "browser" && interaction.requiresConsent)
                           await send({ type: "browser", action: "accept" });
-                      })().catch(() => setError(gt("Could not copy the sign-in link.")));
+                      })().catch(() => setError(gt`Could not copy the sign-in link.`));
                     }}
                   >
                     <CopyIcon />
@@ -517,7 +513,7 @@ export function ProviderAuthenticationSection({
               <Button
                 size="sm"
                 variant="ghost-muted"
-                aria-label={gt("Cancel sign-in")}
+                aria-label={gt`Cancel sign-in`}
                 disabled={disabled}
                 onClick={() =>
                   void run(() =>
@@ -535,14 +531,14 @@ export function ProviderAuthenticationSection({
                 onClick={() => void beginSignIn()}
               >
                 {signedIn
-                  ? gt("Change account")
+                  ? gt`Change account`
                   : auth?.phase === "failed" || auth?.phase === "cancelled"
                     ? usesCredentials
-                      ? gt("Retry connection")
-                      : gt("Retry sign-in")
+                      ? gt`Retry connection`
+                      : gt`Retry sign-in`
                     : usesCredentials
-                      ? gt("Connect")
-                      : gt("Sign in")}
+                      ? gt`Connect`
+                      : gt`Sign in`}
               </Button>
             ) : null}
             {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
@@ -553,13 +549,7 @@ export function ProviderAuthenticationSection({
                 onClick={() => {
                   void ensureLocalApi()
                     .dialogs.confirm(
-                      gt(
-                        "Sign out of {provider} on {environment}? This stops running threads that share this sign-in. Thread history is kept.",
-                        {
-                          provider: provider.displayName ?? provider.driver,
-                          environment: environmentLabel,
-                        },
-                      ),
+                      gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
                     )
                     .then((confirmed) => {
                       if (confirmed) void run(() => logout(target));
@@ -630,14 +620,14 @@ export function ProviderAuthenticationSection({
                         if (result._tag !== "Success") {
                           terminalQueue.current = [];
                           if (!isAtomCommandInterrupted(result))
-                            setError(gt("The provider sign-in terminal is no longer available."));
+                            setError(gt`The provider sign-in terminal is no longer available.`);
                           break;
                         }
                       }
                     })()
                       .catch(() => {
                         terminalQueue.current = [];
-                        setError(gt("Could not send input to the provider sign-in terminal."));
+                        setError(gt`Could not send input to the provider sign-in terminal.`);
                       })
                       .finally(() => {
                         terminalSending.current = false;
@@ -648,39 +638,12 @@ export function ProviderAuthenticationSection({
             </div>
           ) : null}
           {interaction?.type === "credentials" ? (
-            <form
-              className="grid gap-2 py-2 text-sm leading-normal"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void send({ type: "credentials", values }).then((sent) => {
-                  if (sent) setDraft({ id: "", values: {} });
-                });
-              }}
-            >
-              {interaction.fields.map((field) => (
-                <label key={field.name} className="grid gap-1">
-                  {field.label}
-                  <Input
-                    size="sm"
-                    type={field.secret ? "password" : "text"}
-                    autoComplete="off"
-                    value={values[field.name] ?? ""}
-                    disabled={disabled}
-                    maxLength={16_384}
-                    onChange={(event) => updateDraft(field.name, event.target.value)}
-                  />
-                </label>
-              ))}
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                className="w-fit"
-                disabled={disabled}
-              >
-                <T>Connect</T>
-              </Button>
-            </form>
+            <ProviderAuthCredentialsForm
+              key={draftId}
+              fields={interaction.fields}
+              disabled={disabled}
+              onSubmit={(credentials) => send({ type: "credentials", values: credentials })}
+            />
           ) : null}
           {url && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction) ? (
             <form
@@ -699,11 +662,18 @@ export function ProviderAuthenticationSection({
               }}
             >
               <label className="grid gap-1">
-                <T>If the final localhost page does not load, paste its full URL here.</T>
+                {/* Claude Code's remote sign-in ends on claude.ai's code page, not a localhost URL. */}
+                {provider.driver === "claudeAgent" ? (
+                  gt`Paste the code`
+                ) : (
+                  <T>If the final localhost page does not load, paste its full URL here.</T>
+                )}
                 <Input
                   size="sm"
                   id={`provider-callback-${instanceId}`}
-                  type={acceptsCode ? "text" : "url"}
+                  type={
+                    provider.driver === "claudeAgent" ? "password" : acceptsCode ? "text" : "url"
+                  }
                   autoCapitalize="none"
                   spellCheck={false}
                   autoComplete="off"
@@ -732,5 +702,56 @@ export function ProviderAuthenticationSection({
         </>
       ) : null}
     </SettingsRow>
+  );
+}
+
+type CredentialsInteraction = Extract<ProviderAuthInteraction, { type: "credentials" }>;
+
+/**
+ * The fields a provider asks for to sign in, such as an API key. Mount it with a key per
+ * interaction so a new request starts empty. `onSubmit` resolves true once the provider took
+ * the values, which clears the form.
+ */
+export function ProviderAuthCredentialsForm({
+  fields,
+  disabled,
+  submitLabel,
+  onSubmit,
+}: {
+  readonly fields: CredentialsInteraction["fields"];
+  readonly disabled: boolean;
+  // Defaults to Connect.
+  readonly submitLabel?: string;
+  readonly onSubmit: (values: Record<string, string>) => Promise<boolean>;
+}) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  return (
+    <form
+      className="grid gap-2 py-2 text-sm leading-normal"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSubmit(values).then((sent) => {
+          if (sent) setValues({});
+        });
+      }}
+    >
+      {fields.map((field) => (
+        <label key={field.name} className="grid gap-1">
+          {field.label}
+          <Input
+            size="sm"
+            type={field.secret ? "password" : "text"}
+            autoComplete="off"
+            value={values[field.name] ?? ""}
+            disabled={disabled}
+            maxLength={16_384}
+            onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
+          />
+        </label>
+      ))}
+      <Button type="submit" size="sm" variant="outline" className="w-fit" disabled={disabled}>
+        {submitLabel ?? <T>Connect</T>}
+      </Button>
+    </form>
   );
 }

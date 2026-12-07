@@ -32,13 +32,13 @@ export function SidebarActiveThreadSortMenu(props: {
     <Menu>
       <MenuTrigger
         disabled={!props.available}
-        render={<SidebarHeaderIconButton label={gt("Sort threads")} />}
+        render={<SidebarHeaderIconButton label={gt`Sort threads`} />}
       >
         <ArrowUpDownIcon />
       </MenuTrigger>
       <MenuPopup align="end" side="bottom" className="min-w-48">
         <MenuGroup>
-          <MenuGroupLabel>{gt("Sort active threads")}</MenuGroupLabel>
+          <MenuGroupLabel>{gt`Sort active threads`}</MenuGroupLabel>
           <MenuRadioGroup
             value={props.order}
             onValueChange={(value) => {

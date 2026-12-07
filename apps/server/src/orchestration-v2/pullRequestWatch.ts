@@ -120,6 +120,7 @@ export function evaluatePullRequestWatch(
   const failed = gate.filter(isFailedCheck);
   const failedBefore = failedChecks;
   const newlyFailed = failed.filter((check) => !failedBefore.includes(check.name));
+  let toldFailed = false;
   if (checks.length > 0) {
     // A run awaiting approval waits on a person, like a review, so only running checks count.
     // An unfinished baseline read keeps the seed below for the next one.
@@ -128,7 +129,8 @@ export function evaluatePullRequestWatch(
       (unread && watch.checksPending === true);
     // The baseline hides failures from before the watch, but CI running at the start can fail
     // before the first read.
-    if (newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true)) {
+    toldFailed = newlyFailed.length > 0 && (!checksBaseline || watch.checksPending === true);
+    if (toldFailed) {
       changes.push({ kind: "checks-failed", failed: newlyFailed });
     }
     if (!approvalAnnounced && awaiting.length > 0) {

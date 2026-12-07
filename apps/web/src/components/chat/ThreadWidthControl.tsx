@@ -24,23 +24,19 @@ export function ThreadWidthControl() {
       <PopoverTrigger
         data-toolbar-control
         render={
-          <Button
-            size="xs"
-            variant="outline"
-            aria-label={gt("Thread width: {expansion}%", { expansion })}
-          />
+          <Button size="xs" variant="outline" aria-label={gt`Thread width: ${{ expansion }}%`} />
         }
       >
         <ArrowLeftRightIcon aria-hidden="true" className="size-3.5" />
-        <span className="hidden xl:inline">{gt("Width")}</span>
+        <span className="hidden xl:inline">{gt`Width`}</span>
         <span className="tabular-nums">{expansion}%</span>
       </PopoverTrigger>
       <PopoverPopup align="end" width="sm">
         <div className="space-y-3">
-          <PopoverTitle>{gt("Thread width")}</PopoverTitle>
+          <PopoverTitle>{gt`Thread width`}</PopoverTitle>
           <div className="flex items-center justify-between gap-3">
             <Button
-              aria-label={gt("Decrease thread width")}
+              aria-label={gt`Decrease thread width`}
               size="icon-xs"
               variant="outline"
               disabled={expansion === 0}
@@ -52,7 +48,7 @@ export function ThreadWidthControl() {
               {expansion}%
             </output>
             <Button
-              aria-label={gt("Increase thread width")}
+              aria-label={gt`Increase thread width`}
               size="icon-xs"
               variant="outline"
               disabled={expansion === 100}
@@ -64,7 +60,7 @@ export function ThreadWidthControl() {
           <div>
             <input
               id={sliderId}
-              aria-label={gt("Thread width")}
+              aria-label={gt`Thread width`}
               className="settings-slider block w-full"
               type="range"
               min={0}
@@ -83,7 +79,7 @@ export function ThreadWidthControl() {
             htmlFor={fitId}
             className="flex cursor-pointer items-center justify-between gap-3 border-t border-border pt-3 text-sm"
           >
-            {gt("Fit tables")}
+            {gt`Fit tables`}
             <Switch id={fitId} size="sm" checked={fitTables} onCheckedChange={setFitTables} />
           </label>
         </div>

@@ -31,29 +31,26 @@ function AndroidUpdateSettingsRowContent() {
     : undefined;
   const lastChecked =
     lastCheckedAt === undefined
-      ? gt("Never checked")
-      : gt("Last checked {time}", {
+      ? gt`Never checked`
+      : gt`Last checked ${{
           time: new Date(lastCheckedAt).toLocaleString(locale, {
             month: "short",
             day: "numeric",
             hour: "numeric",
             minute: "2-digit",
           }),
-        });
+        }}`;
   const status =
     phase.type === "checking"
-      ? gt("Checking…")
+      ? gt`Checking…`
       : phase.type === "current"
-        ? gt("You have the latest version")
+        ? gt`You have the latest version`
         : phase.type === "available"
-          ? gt("Version {version} is available", { version: phase.release.version })
+          ? gt`Version ${{ version: phase.release.version }} is available`
           : phase.type === "downloading"
-            ? gt("Downloading {version}… {percent}%", {
-                version: phase.release.version,
-                percent: Math.round(phase.progress * 100),
-              })
+            ? gt`Downloading ${{ version: phase.release.version }}… ${{ percent: Math.round(phase.progress * 100) }}%`
             : phase.type === "ready"
-              ? gt("Version {version} is ready to install", { version: phase.release.version })
+              ? gt`Version ${{ version: phase.release.version }} is ready to install`
               : phase.type === "error"
                 ? phase.message
                 : lastChecked;
@@ -61,8 +58,8 @@ function AndroidUpdateSettingsRowContent() {
   return (
     <SettingsRow
       icon="arrow.down.circle"
-      label={gt("Check for updates")}
-      value={`${gt("Current version {version}", { version: getRunningVersion() ?? "?" })} · ${status}`}
+      label={gt`Check for updates`}
+      value={`${gt`Current version ${{ version: getRunningVersion() ?? "?" }}`} · ${status}`}
       disabled={phase.type === "checking" || phase.type === "downloading"}
       onPress={() => {
         if (phase.type === "available") void downloadAndInstallAndroidUpdate(phase.release);

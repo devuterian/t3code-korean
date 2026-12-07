@@ -3,7 +3,7 @@ import type {
   ThreadMoveToLocalCheckoutPreview,
 } from "@t3tools/contracts";
 
-import { msg } from "gt-react";
+import { msg, part, plural, type Msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
 
@@ -13,13 +13,17 @@ export function describeChanges(
   resolve: MessageResolver = m,
 ): string | null {
   const parts = [
-    changes.staged > 0 ? resolve(msg("{count} staged", { count: changes.staged })) : null,
-    changes.unstaged > 0 ? resolve(msg("{count} unstaged", { count: changes.unstaged })) : null,
+    changes.staged > 0 ? resolve(msg`${{ count: changes.staged }} staged`) : null,
+    changes.unstaged > 0 ? resolve(msg`${{ count: changes.unstaged }} unstaged`) : null,
     changes.untracked > 0
       ? resolve(
-          msg("{count, plural, one {{count} new file} other {{count} new files}}", {
-            count: changes.untracked,
-          }),
+          msg`${plural(
+            { count: changes.untracked },
+            {
+              one: part`${{ count: changes.untracked }} new file`,
+              other: part`${{ count: changes.untracked }} new files`,
+            },
+          )}`,
         )
       : null,
   ].filter((part) => part !== null);
@@ -27,7 +31,9 @@ export function describeChanges(
 }
 
 const commitsLabel = (count: number, resolve: MessageResolver) =>
-  resolve(msg("{count, plural, one {{count} commit} other {{count} commits}}", { count }));
+  resolve(
+    msg`${plural({ count }, { one: part`${{ count }} commit`, other: part`${{ count }} commits` })}`,
+  );
 
 /** How the thread's branch relates to the commit the checkout is on now. */
 export function describeBranchDistance(
@@ -40,32 +46,27 @@ export function describeBranchDistance(
   const { commitsAhead: ahead, commitsBehind: behind } = preview;
   if (ahead === null || behind === null) return null;
   const base = preview.currentLocalBranch ?? resolve(msg("the current commit"));
-  if (ahead === 0 && behind === 0) return resolve(msg("Same commit as {base}", { base }));
+  if (ahead === 0 && behind === 0) return resolve(msg`Same commit as ${{ base }}`);
   if (behind === 0) {
-    return resolve(
-      msg("{commits} ahead of {base}", { commits: commitsLabel(ahead, resolve), base }),
-    );
+    return resolve(msg`${{ commits: commitsLabel(ahead, resolve) }} ahead of ${{ base }}`);
   }
   if (ahead === 0) {
-    return resolve(
-      msg("{commits} behind {base}", { commits: commitsLabel(behind, resolve), base }),
-    );
+    return resolve(msg`${{ commits: commitsLabel(behind, resolve) }} behind ${{ base }}`);
   }
   return resolve(
-    msg("{commits} ahead of {base}, {behind} behind", {
-      commits: commitsLabel(ahead, resolve),
-      base,
-      behind,
-    }),
+    msg`${{ commits: commitsLabel(ahead, resolve) }} ahead of ${{ base }}, ${{ behind }} behind`,
   );
 }
 
 /** Labels are `msg()` strings; components resolve them with `useMessages()`. */
-export const FILE_CHANGE_LABEL: Record<ThreadMoveToLocalCheckoutFileChange["change"], string> = {
+export const FILE_CHANGE_LABEL: Record<
+  ThreadMoveToLocalCheckoutFileChange["change"],
+  string | Msg
+> = {
   staged: msg("Staged"),
   unstaged: msg("Unstaged"),
   staged_and_unstaged: msg("Staged + unstaged"),
-  untracked: msg("New", { $context: "label for an untracked file in a git change list" }),
+  untracked: msg({ context: "label for an untracked file in a git change list" })`New`,
 };
 
 /** The success toast's description: where the thread is now and what came with it. */
@@ -78,7 +79,7 @@ export function describeMoveResult(
   resolve: MessageResolver = m,
 ): string {
   return [
-    resolve(msg("Now on {branch}.", { branch: result.branch })),
+    resolve(msg`Now on ${{ branch: result.branch }}.`),
     result.carriedChanges ? resolve(msg("Your uncommitted changes came along.")) : null,
     result.previousWorktreeKept
       ? resolve(msg("The old worktree folder keeps its own copy."))

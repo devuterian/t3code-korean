@@ -146,8 +146,8 @@ export function ProviderAccountSync({
     <>
       <SettingsActionRow
         icon="arrow.left.arrow.right"
-        label={gt("Sync to…")}
-        description={gt("Copy this account's settings to another device.")}
+        label={gt`Sync to…`}
+        description={gt`Copy this account's settings to another device.`}
         disabled={running}
         onPress={() => setOpen((current) => !current)}
       />
@@ -205,11 +205,8 @@ function SyncPanel({
     <View>
       <Text textRole="footnote" className="px-4 py-3 text-foreground-muted">
         {report === null
-          ? gt(
-              "Settings and API keys are copied from {device}. Sign-ins are not: each device signs in on its own. Paths stay on {device}.",
-              { device: environment.label },
-            )
-          : gt("Sync again at any time; it updates the copies without duplicating them.")}
+          ? gt`Settings and API keys are copied from ${{ device: environment.label }}. Sign-ins are not: each device signs in on its own. Paths stay on ${{ device: environment.label }}.`
+          : gt`Sync again at any time; it updates the copies without duplicating them.`}
       </Text>
       {report === null ? (
         <>
@@ -233,17 +230,12 @@ function SyncPanel({
           ))}
           <SettingsActionRow
             icon="arrow.right"
-            label={running ? gt("Syncing…") : gt("Sync")}
+            label={running ? gt`Syncing…` : gt`Sync`}
             disabled={chosen.size === 0}
             loading={running}
             onPress={() => void runSync()}
           />
-          <SettingsActionRow
-            icon="xmark"
-            label={gt("Cancel")}
-            disabled={running}
-            onPress={onClose}
-          />
+          <SettingsActionRow icon="xmark" label={gt`Cancel`} disabled={running} onPress={onClose} />
         </>
       ) : (
         <>
@@ -261,12 +253,12 @@ function SyncPanel({
           {report.cells.some((cell) => cell.status === "failed") ? (
             <SettingsActionRow
               icon="arrow.clockwise"
-              label={gt("Retry")}
+              label={gt`Retry`}
               loading={running}
               onPress={() => void runSync()}
             />
           ) : null}
-          <SettingsActionRow icon="checkmark" label={gt("Done")} onPress={onClose} />
+          <SettingsActionRow icon="checkmark" label={gt`Done`} onPress={onClose} />
         </>
       )}
     </View>

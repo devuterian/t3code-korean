@@ -241,9 +241,9 @@ function PermissionsScreen(props: {
     >
       <ScrollView className="flex-1" contentContainerClassName="gap-6 px-5 pb-6 pt-10">
         <View className="gap-2">
-          <Text className="text-3xl font-t3-bold text-foreground">{gt("Set up permissions")}</Text>
+          <Text className="text-3xl font-t3-bold text-foreground">{gt`Set up permissions`}</Text>
           <Text className="text-base text-foreground-muted">
-            {gt("T3 Code asks only for what it uses. You can change these any time in Settings.")}
+            {gt`T3 Code asks only for what it uses. You can change these any time in Settings.`}
           </Text>
         </View>
         <View className="overflow-hidden rounded-3xl bg-grouped-card">
@@ -276,12 +276,12 @@ function PermissionsScreen(props: {
                       size={18}
                       tintColorClassName="accent-icon"
                     />
-                    <Text className="text-sm text-foreground-muted">{gt("Allowed")}</Text>
+                    <Text className="text-sm text-foreground-muted">{gt`Allowed`}</Text>
                   </View>
                 ) : (
                   <Button
                     disabled={busy}
-                    label={status === "blocked" ? gt("Open settings") : gt("Allow")}
+                    label={status === "blocked" ? gt`Open settings` : gt`Allow`}
                     onPress={() => void request(row.id)}
                   />
                 )}
@@ -292,12 +292,12 @@ function PermissionsScreen(props: {
       </ScrollView>
       <View className="flex-row justify-end gap-2 px-5 pb-4 pt-2">
         {allGranted ? (
-          <Button label={gt("Done")} tone="primary" onPress={props.onClose} />
+          <Button label={gt`Done`} tone="primary" onPress={props.onClose} />
         ) : (
           <>
-            <Button label={gt("Later")} tone="text" onPress={props.onClose} />
+            <Button label={gt`Later`} tone="text" onPress={props.onClose} />
             <Button
-              label={gt("Allow all")}
+              label={gt`Allow all`}
               loading={busy}
               tone="primary"
               onPress={() => void requestAll()}

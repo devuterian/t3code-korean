@@ -1,4 +1,4 @@
-import { type RefObject, useState } from "react";
+import { useState, type RefObject } from "react";
 import { Pressable, TextInput, type TextInputInstance, View } from "react-native";
 
 import { SymbolView } from "./AppSymbol";
@@ -12,6 +12,8 @@ export interface SearchFieldProps {
   readonly placeholder: string;
   readonly value: string;
   readonly onChangeText: (value: string) => void;
+  readonly onSubmit?: () => void;
+  readonly onClear?: () => void;
 }
 
 export function SearchField({
@@ -22,21 +24,24 @@ export function SearchField({
   placeholder,
   value,
   onChangeText,
+  onSubmit,
+  onClear,
 }: SearchFieldProps) {
   const { scale, mediumIconSize } = useAndroidControlSizing();
-  // The workspace app bar renders this field out of tree and gets the owner's new `value` one
-  // render after a keystroke. Handing that stale value to the input rewrote the native text and
-  // broke IME composition (Korean jamo stopped joining). The field keeps the text it typed and
-  // only takes `value` when the owner changes it: a cleared or closed search, another tab.
-  const [text, setText] = useState(value);
-  const [ownerValue, setOwnerValue] = useState(value);
-  if (ownerValue !== value) {
-    setOwnerValue(value);
-    setText(value);
+  // The owner's query can reach this field several commits after a keystroke. Show the native
+  // text locally and skip `value`s this field sent itself, so a late one cannot rewrite the field.
+  const [field, setField] = useState({ text: value, value, sent: [] as string[] });
+  if (field.value !== value) {
+    const echo = field.sent.indexOf(value);
+    setField(
+      echo === -1
+        ? { text: value, value, sent: [] }
+        : { text: field.text, value, sent: field.sent.slice(echo + 1) },
+    );
   }
-  const changeText = (next: string) => {
-    setText(next);
-    onChangeText(next);
+  const changeText = (text: string) => {
+    setField((current) => ({ ...current, text, sent: [...current.sent, text] }));
+    onChangeText(text);
   };
   return (
     <View
@@ -66,15 +71,17 @@ export function SearchField({
         selectionHandleColorClassName="accent-focus"
         className="min-w-0 flex-1 font-sans text-base text-foreground"
         style={{ minHeight: Math.max(48, 42 * scale), paddingVertical: 7 * scale }}
-        value={text}
+        value={field.text}
         onChangeText={changeText}
+        onSubmitEditing={onSubmit}
       />
-      {text.length > 0 ? (
+      {field.text.length > 0 ? (
         <Pressable
           accessibilityLabel={clearAccessibilityLabel}
           accessibilityRole="button"
           hitSlop={10}
           onPress={() => {
+            onClear?.();
             changeText("");
             inputRef.current?.focus();
           }}

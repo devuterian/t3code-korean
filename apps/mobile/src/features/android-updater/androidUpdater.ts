@@ -157,7 +157,7 @@ async function runCheck(manual: boolean) {
       throw new Error(
         response.status === 403 || response.status === 429
           ? m(msg("GitHub is limiting update checks. Try again in an hour."))
-          : m(msg("GitHub returned an error ({status}).", { status: response.status })),
+          : m(msg`GitHub returned an error (${{ status: response.status }}).`),
       );
     }
   } catch (cause) {
