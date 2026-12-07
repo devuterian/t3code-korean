@@ -368,7 +368,7 @@ describe("Claude model catalog", () => {
   it("gives reported Mythos models, including gateway routes to them, an Ultracode toggle", () => {
     const reported = (value: string, resolvedModel?: string) => ({
       value,
-      resolvedModel,
+      ...(resolvedModel === undefined ? {} : { resolvedModel }),
       displayName: "",
       description: "",
     });

@@ -310,7 +310,7 @@
   "49713": {
     "title": "fix(server): Antigravity limits load again for Google sign-ins on macOS",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49769": {
     "title": "fix(server): agents delegate tasks on linked machines instead of moving the thread",
