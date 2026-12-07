@@ -83,7 +83,7 @@ cd "\$W"
 cd src
 git fetch -q origin "$BRANCH"
 git checkout -q -- .
-git fetch -q ../t3k.bundle "HEAD:refs/heads/t3k-release"
+git fetch -q ../t3k.bundle "+HEAD:refs/heads/t3k-release"
 git checkout -q --detach "$COMMIT"
 cp ../t3k.env .env
 # Outputs of earlier runs go to the trash, never rm.

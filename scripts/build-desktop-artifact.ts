@@ -1106,11 +1106,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Korean fork: the x64 stage install also pulls in the ia32 ffi-rs addon, and the
-// server-compile-cache entry count varies with the build host (a GitHub runner build had
-// 91 files before every Chromium locale shipped; the locale paks add 54 more). Still
-// catches loose dependency trees, which run to hundreds of files.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 160;
+// Korean fork: the ia32 ffi-rs addon, a host-dependent compile cache and every Chromium
+// locale pak push the count past upstream's limit (163 files on a runner in v0.1.15).
+// Still catches loose dependency trees, which run to hundreds of files.
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 180;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
