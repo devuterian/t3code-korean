@@ -67,7 +67,7 @@ describe("compileClaudeModelSelection", () => {
   });
 
   it.each(["gateway-route"])(
-    "keeps explicit effort and thinking for %s outside the local catalog",
+    "keeps explicit effort, thinking and ultracode for %s outside the local catalog",
     (model) => {
       for (const thinking of [true, false]) {
         expect(
@@ -83,6 +83,9 @@ describe("compileClaudeModelSelection", () => {
           settings: { alwaysThinkingEnabled: thinking },
         });
       }
+      expect(
+        compileClaudeModelSelection(selection(model, [{ id: "ultracode", value: true }])).settings,
+      ).toEqual({ ultracode: true });
       const unconfigured = compileClaudeModelSelection(selection(model, []));
       expect(unconfigured.effort).toBeUndefined();
       expect(unconfigured.settings).toEqual({});

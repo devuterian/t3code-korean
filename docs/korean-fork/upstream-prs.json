@@ -285,27 +285,27 @@
   "49086": {
     "title": "fix(acp-registry): prune unused npm installs after upgrades",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49186": {
     "title": "fix(server): show the Ultracode toggle for Claude Mythos models Claude Code reports",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49346": {
     "title": "fix(server): Antigravity limits merge instances signed in to the same Google account",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49495": {
     "title": "fix(server): storage cleanup no longer keeps worktrees for clean ignored clones",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49556": {
     "title": "fix(web): arrow and page keys scroll rendered Markdown previews again",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49713": {
     "title": "fix(server): Antigravity limits load again for Google sign-ins on macOS",
@@ -315,11 +315,11 @@
   "49769": {
     "title": "fix(server): agents delegate tasks on linked machines instead of moving the thread",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   },
   "49865": {
     "title": "fix(mobile): environment screens no longer flicker and jump while updating a server",
     "asked": "2026-12-07",
-    "decision": "pending"
+    "decision": "yes"
   }
 }
