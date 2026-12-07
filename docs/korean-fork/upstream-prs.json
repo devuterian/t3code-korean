@@ -1,36 +1,12 @@
 {
-  "28727": {
-    "title": "feat(worktrees): optionally create worktrees with git-worktree-fast on macOS",
-    "asked": "2026-11-02",
+  "24128": {
+    "title": "fix(server): show limits for Claude setup-token accounts",
+    "asked": "2026-11-17",
     "decision": "yes",
-    "answered": "2026-11-02"
-  },
-  "28909": {
-    "title": "fix(web): alt-tabbing back no longer flashes Working threads into the sidebar list",
-    "asked": "2026-11-02",
-    "decision": "yes",
-    "answered": "2026-11-02"
-  },
-  "29047": {
-    "title": "fix(desktop): restore macOS scroll bounce",
-    "asked": "2026-11-02",
-    "decision": "yes",
-    "answered": "2026-11-02"
-  },
-  "28687": {
-    "title": "feat(web): unassign default keyboard shortcuts",
-    "asked": "2026-11-02",
-    "decision": "no",
-    "answered": "2026-11-02"
+    "answered": "2026-11-17"
   },
   "28625": {
     "title": "fix(mobile): Android app no longer stays offline after reopening",
-    "asked": "2026-11-02",
-    "decision": "yes",
-    "answered": "2026-11-02"
-  },
-  "28893": {
-    "title": "fix(mobile): reduce Android cold-start wait for synced threads",
     "asked": "2026-11-02",
     "decision": "yes",
     "answered": "2026-11-02"
@@ -41,11 +17,53 @@
     "decision": "no",
     "answered": "2026-11-02"
   },
+  "28687": {
+    "title": "feat(web): unassign default keyboard shortcuts",
+    "asked": "2026-11-02",
+    "decision": "no",
+    "answered": "2026-11-02"
+  },
+  "28727": {
+    "title": "feat(worktrees): optionally create worktrees with git-worktree-fast on macOS",
+    "asked": "2026-11-02",
+    "decision": "yes",
+    "answered": "2026-11-02"
+  },
+  "28893": {
+    "title": "fix(mobile): reduce Android cold-start wait for synced threads",
+    "asked": "2026-11-02",
+    "decision": "yes",
+    "answered": "2026-11-02"
+  },
+  "28909": {
+    "title": "fix(web): alt-tabbing back no longer flashes Working threads into the sidebar list",
+    "asked": "2026-11-02",
+    "decision": "yes",
+    "answered": "2026-11-02"
+  },
   "28979": {
     "title": "feat(web): steal Codex's one good sidebar move (drag to close and open)",
     "asked": "2026-11-02",
     "decision": "no",
     "answered": "2026-11-02"
+  },
+  "29047": {
+    "title": "fix(desktop): restore macOS scroll bounce",
+    "asked": "2026-11-02",
+    "decision": "yes",
+    "answered": "2026-11-02"
+  },
+  "32600": {
+    "title": "feat(web): optionally cite selected text by typing",
+    "asked": "2026-11-08",
+    "decision": "yes",
+    "answered": "2026-11-08"
+  },
+  "32607": {
+    "title": "fix(web): move overlay panel tabs below native window controls",
+    "asked": "2026-11-23",
+    "decision": "yes",
+    "answered": "2026-11-23"
   },
   "32608": {
     "title": "fix(desktop): reconnect environments after the computer wakes",
@@ -53,11 +71,23 @@
     "decision": "yes",
     "answered": "2026-11-08"
   },
-  "32812": {
-    "title": "fix(mobile): SVG markers with orient=\"auto-start-reverse\" no longer crash Android",
+  "32646": {
+    "title": "fix(shared): login-shell environment probe ignores DEBUG trap output",
     "asked": "2026-11-08",
     "decision": "yes",
     "answered": "2026-11-08"
+  },
+  "32728": {
+    "title": "fix(web): typing a draft in one tab no longer erases drafts written in another tab",
+    "asked": "2026-11-08",
+    "decision": "yes",
+    "answered": "2026-11-08"
+  },
+  "32732": {
+    "title": "fix(web): a failed send no longer leaves a ghost message when the composer has new text",
+    "asked": "2026-11-09",
+    "decision": "merged-upstream",
+    "answered": "2026-11-15"
   },
   "32768": {
     "title": "fix(web): an IME Escape no longer clears a typed font family",
@@ -71,20 +101,8 @@
     "decision": "yes",
     "answered": "2026-11-08"
   },
-  "32600": {
-    "title": "feat(web): optionally cite selected text by typing",
-    "asked": "2026-11-08",
-    "decision": "yes",
-    "answered": "2026-11-08"
-  },
-  "32728": {
-    "title": "fix(web): typing a draft in one tab no longer erases drafts written in another tab",
-    "asked": "2026-11-08",
-    "decision": "yes",
-    "answered": "2026-11-08"
-  },
-  "32646": {
-    "title": "fix(shared): login-shell environment probe ignores DEBUG trap output",
+  "32812": {
+    "title": "fix(mobile): SVG markers with orient=\"auto-start-reverse\" no longer crash Android",
     "asked": "2026-11-08",
     "decision": "yes",
     "answered": "2026-11-08"
@@ -95,11 +113,11 @@
     "decision": "yes",
     "answered": "2026-11-08"
   },
-  "32607": {
-    "title": "fix(web): move overlay panel tabs below native window controls",
-    "asked": "2026-11-23",
-    "decision": "yes",
-    "answered": "2026-11-23"
+  "32902": {
+    "title": "fix(server): restart send stops a Claude turn and runs the message next",
+    "asked": "2026-11-09",
+    "decision": "merged-upstream",
+    "answered": "2026-11-11"
   },
   "32915": {
     "title": "fix(server): keep Codex loaded when reasoning effort changes",
@@ -113,17 +131,17 @@
     "decision": "merged-upstream",
     "answered": "2026-11-11"
   },
+  "33057": {
+    "title": "feat(web): sidebar folder button picks or adds a project",
+    "asked": "2026-11-16",
+    "decision": "merged-upstream",
+    "answered": "2026-11-23"
+  },
   "33092": {
     "title": "feat(web): send messages while attachments upload",
     "asked": "2026-11-09",
     "decision": "merged-upstream",
     "answered": "2026-11-09"
-  },
-  "32732": {
-    "title": "fix(web): a failed send no longer leaves a ghost message when the composer has new text",
-    "asked": "2026-11-09",
-    "decision": "merged-upstream",
-    "answered": "2026-11-15"
   },
   "33095": {
     "title": "fix(server): settled threads' pull request status keeps updating",
@@ -131,32 +149,8 @@
     "decision": "merged-upstream",
     "answered": "2026-11-11"
   },
-  "32902": {
-    "title": "fix(server): restart send stops a Claude turn and runs the message next",
-    "asked": "2026-11-09",
-    "decision": "merged-upstream",
-    "answered": "2026-11-11"
-  },
-  "33057": {
-    "title": "feat(web): sidebar folder button picks or adds a project",
-    "asked": "2026-11-16",
-    "decision": "merged-upstream",
-    "answered": "2026-11-23"
-  },
-  "37225": {
-    "title": "fix(server): a delegated task still reaches its parent when its first update fails",
-    "asked": "2026-11-16",
-    "decision": "yes",
-    "answered": "2026-11-17"
-  },
-  "36835": {
-    "title": "fix(server): scheduled-task runs no longer wake a snoozed thread",
-    "asked": "2026-11-16",
-    "decision": "yes",
-    "answered": "2026-11-17"
-  },
-  "37248": {
-    "title": "fix(mobile): Android thread rows swipe open instead of scrolling the list",
+  "36136": {
+    "title": "fix(web): Settings and Usage modals use the window's height",
     "asked": "2026-11-16",
     "decision": "yes",
     "answered": "2026-11-17"
@@ -167,29 +161,29 @@
     "decision": "yes",
     "answered": "2026-11-17"
   },
-  "36136": {
-    "title": "fix(web): Settings and Usage modals use the window's height",
-    "asked": "2026-11-16",
-    "decision": "yes",
-    "answered": "2026-11-17"
-  },
   "36231": {
     "title": "fix(desktop): built-in browser pages follow the OS language instead of en-US",
     "asked": "2026-11-16",
     "decision": "yes",
     "answered": "2026-11-17"
   },
-  "24128": {
-    "title": "fix(server): show limits for Claude setup-token accounts",
-    "asked": "2026-11-17",
+  "36835": {
+    "title": "fix(server): scheduled-task runs no longer wake a snoozed thread",
+    "asked": "2026-11-16",
     "decision": "yes",
     "answered": "2026-11-17"
   },
-  "40773": {
-    "title": "fix(server): Full access Codex no longer asks before dangerous commands",
-    "asked": "2026-11-23",
+  "37225": {
+    "title": "fix(server): a delegated task still reaches its parent when its first update fails",
+    "asked": "2026-11-16",
     "decision": "yes",
-    "answered": "2026-11-23"
+    "answered": "2026-11-17"
+  },
+  "37248": {
+    "title": "fix(mobile): Android thread rows swipe open instead of scrolling the list",
+    "asked": "2026-11-16",
+    "decision": "yes",
+    "answered": "2026-11-17"
   },
   "40085": {
     "title": "fix(server): Claude plugin MCP servers no longer flood threads with sign-in notices",
@@ -197,26 +191,8 @@
     "decision": "yes",
     "answered": "2026-11-23"
   },
-  "40612": {
-    "title": "fix(shared): macOS bare spawns no longer allocate ghost PIDs for each PATH miss",
-    "asked": "2026-11-23",
-    "decision": "yes",
-    "answered": "2026-11-23"
-  },
-  "40505": {
-    "title": "fix(desktop): preserve UTC timestamps in macOS update zips with ditto",
-    "asked": "2026-11-23",
-    "decision": "yes",
-    "answered": "2026-11-23"
-  },
   "40347": {
     "title": "fix(desktop): a link opened while the macOS window is closed opens a window",
-    "asked": "2026-11-23",
-    "decision": "yes",
-    "answered": "2026-11-23"
-  },
-  "40391": {
-    "title": "fix(server): settled threads no longer send mobile completion pushes",
     "asked": "2026-11-23",
     "decision": "yes",
     "answered": "2026-11-23"
@@ -228,11 +204,59 @@
     "answered": "2026-11-23",
     "note": "upstream #40361 in v0.1.12 already treats the rename as done"
   },
+  "40391": {
+    "title": "fix(server): settled threads no longer send mobile completion pushes",
+    "asked": "2026-11-23",
+    "decision": "yes",
+    "answered": "2026-11-23"
+  },
+  "40505": {
+    "title": "fix(desktop): preserve UTC timestamps in macOS update zips with ditto",
+    "asked": "2026-11-23",
+    "decision": "yes",
+    "answered": "2026-11-23"
+  },
+  "40612": {
+    "title": "fix(shared): macOS bare spawns no longer allocate ghost PIDs for each PATH miss",
+    "asked": "2026-11-23",
+    "decision": "yes",
+    "answered": "2026-11-23"
+  },
   "40692": {
     "title": "fix(server): Claude Auto asks before commands Claude escalates",
     "asked": "2026-11-23",
     "decision": "yes",
     "answered": "2026-11-23"
+  },
+  "40773": {
+    "title": "fix(server): Full access Codex no longer asks before dangerous commands",
+    "asked": "2026-11-23",
+    "decision": "yes",
+    "answered": "2026-11-23"
+  },
+  "44805": {
+    "title": "fix(claude): report rejected subscription logins in provider status",
+    "asked": "2026-11-30",
+    "decision": "yes",
+    "answered": "2026-11-30"
+  },
+  "45296": {
+    "title": "fix(web): Codex browser-complete markers no longer show as raw text",
+    "asked": "2026-11-30",
+    "decision": "yes",
+    "answered": "2026-11-30"
+  },
+  "45408": {
+    "title": "fix(mobile): zoomed Android PDF tiles no longer flicker when the cache is full",
+    "asked": "2026-11-30",
+    "decision": "yes",
+    "answered": "2026-11-30"
+  },
+  "45513": {
+    "title": "fix(server): managed Codex on Windows no longer adopts a .cmd shim",
+    "asked": "2026-11-30",
+    "decision": "yes",
+    "answered": "2026-11-30"
   },
   "45514": {
     "title": "perf(server): keep overlapping workspace and Git refreshes from flooding the server",
@@ -246,40 +270,56 @@
     "decision": "yes",
     "answered": "2026-11-30"
   },
-  "45737": {
-    "title": "fix(server): stop stale and advisory PR watch wakes",
-    "asked": "2026-11-30",
-    "decision": "yes",
-    "answered": "2026-11-30"
-  },
-  "45513": {
-    "title": "fix(server): managed Codex on Windows no longer adopts a .cmd shim",
-    "asked": "2026-11-30",
-    "decision": "yes",
-    "answered": "2026-11-30"
-  },
-  "45296": {
-    "title": "fix(web): Codex browser-complete markers no longer show as raw text",
-    "asked": "2026-11-30",
-    "decision": "yes",
-    "answered": "2026-11-30"
-  },
-  "44805": {
-    "title": "fix(claude): report rejected subscription logins in provider status",
-    "asked": "2026-11-30",
-    "decision": "yes",
-    "answered": "2026-11-30"
-  },
   "45650": {
     "title": "fix(web): let Settings scroll over the terminal font preview",
     "asked": "2026-11-30",
     "decision": "yes",
     "answered": "2026-11-30"
   },
-  "45408": {
-    "title": "fix(mobile): zoomed Android PDF tiles no longer flicker when the cache is full",
+  "45737": {
+    "title": "fix(server): stop stale and advisory PR watch wakes",
     "asked": "2026-11-30",
     "decision": "yes",
     "answered": "2026-11-30"
+  },
+  "49086": {
+    "title": "fix(acp-registry): prune unused npm installs after upgrades",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49186": {
+    "title": "fix(server): show the Ultracode toggle for Claude Mythos models Claude Code reports",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49346": {
+    "title": "fix(server): Antigravity limits merge instances signed in to the same Google account",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49495": {
+    "title": "fix(server): storage cleanup no longer keeps worktrees for clean ignored clones",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49556": {
+    "title": "fix(web): arrow and page keys scroll rendered Markdown previews again",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49713": {
+    "title": "fix(server): Antigravity limits load again for Google sign-ins on macOS",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49769": {
+    "title": "fix(server): agents delegate tasks on linked machines instead of moving the thread",
+    "asked": "2026-12-07",
+    "decision": "pending"
+  },
+  "49865": {
+    "title": "fix(mobile): environment screens no longer flicker and jump while updating a server",
+    "asked": "2026-12-07",
+    "decision": "pending"
   }
 }
