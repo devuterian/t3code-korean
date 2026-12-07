@@ -360,7 +360,14 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-config-telemetry-" });
-      const resolved = yield* resolveServerConfig(minimalDesktopFlags(baseDir), Option.none()).pipe(
+      const resolved = yield* resolveServerConfig(
+        {
+          ...minimalWebFlags(baseDir),
+          mode: Option.some("desktop" as const),
+          port: Option.some(4888),
+        },
+        Option.none(),
+      ).pipe(
         Effect.provide(
           Layer.mergeAll(
             ConfigProvider.layer(

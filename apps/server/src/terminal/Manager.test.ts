@@ -2137,6 +2137,7 @@ it.layer(
             path,
             rawProviderInstanceId,
             env,
+            stateDir: "/state",
           }),
       });
 

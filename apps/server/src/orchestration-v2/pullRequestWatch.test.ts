@@ -297,10 +297,7 @@ describe("evaluatePullRequestWatch", () => {
         detail({ checks: [check("lint", "success"), check("gated", "failure")] }),
         noRemarks,
       ).changes,
-      [
-        { kind: "checks-failed", failed: [check("gated", "failure")] },
-        { kind: "checks-finished", passed: 1, failing: [check("gated", "failure")] },
-      ],
+      [{ kind: "checks-failed", failed: [check("gated", "failure")] }],
     );
   });
 
