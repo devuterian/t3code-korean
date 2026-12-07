@@ -542,7 +542,8 @@ describe("evaluatePullRequestWatch", () => {
     "checks passing again after a pending read is not news (required: %s)",
     (required) => {
       const at = (status: PullRequestCheck["status"]) =>
-        detail({ checks: [{ ...check("test", status), required }] });
+        // An explicit `required: false` is advisory and never passes, so the other case leaves it unset.
+        detail({ checks: [{ ...check("test", status), ...(required ? { required } : {}) }] });
       const passed = evaluatePullRequestWatch(watch(), at("success"), noRemarks);
       assert.deepEqual(passed.changes, [{ kind: "checks-passed", count: 1, required }]);
       const rerun = evaluatePullRequestWatch(passed.next, at("pending"), noRemarks);

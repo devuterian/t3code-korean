@@ -192,9 +192,14 @@ export function evaluatePullRequestWatch(
     }
     const observed = new Set(gate.map((check) => check.name));
     const absent = hasRequired ? [] : told.filter((name) => !observed.has(name));
+    // A pass told on this head stays told through a rerun until the check fails.
+    const rerunning = told.filter((name) =>
+      gate.some((check) => check.name === name && check.status === "pending"),
+    );
     passedChecks = [
       ...new Set([
         ...absent,
+        ...rerunning,
         ...(unread ? told.filter((name) => successes.includes(name)) : successes),
       ]),
     ].sort();
