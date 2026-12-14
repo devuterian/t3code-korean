@@ -96,7 +96,13 @@ export function createWidgetRefresher<Id>(refresh: (id: Id) => Promise<unknown>)
 
 // Widget snapshots must not persist account emails.
 function accountName(account: LimitAccount, resolve: MessageResolver): string {
-  if (account.displayName && !account.displayName.includes("@")) return account.displayName;
+  if (
+    account.displayName &&
+    !account.displayName.includes("@") &&
+    !(account.displayNameIsFallback && account.email)
+  ) {
+    return account.displayName;
+  }
   const email = account.email ?? account.displayName;
   if (!email?.includes("@")) {
     return resolve(msg({ context: "an unnamed provider account" })`Account`);

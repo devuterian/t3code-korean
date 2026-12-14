@@ -325,6 +325,7 @@ export interface LimitAccount {
   readonly driver: ServerProvider["driver"];
   /** The app-wide instance name; null only for an external usage source without an email or id. */
   readonly displayName: string | null;
+  readonly displayNameIsFallback?: boolean;
   /** Instances signed in as this account, in provider order. Empty for external usage sources. */
   readonly instances: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;
@@ -514,6 +515,7 @@ export function collectLimitAccounts(
           key: keys.instance,
           driver: provider.driver,
           displayName: instanceName,
+          displayNameIsFallback: !provider.displayName?.trim(),
           instances: [
             { instanceId: provider.instanceId, displayName: instanceName, environmentId },
           ],

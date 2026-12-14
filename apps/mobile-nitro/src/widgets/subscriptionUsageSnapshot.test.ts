@@ -46,32 +46,40 @@ function presentation(overrides: {
 }
 
 describe("subscriptionUsageSnapshot", () => {
-  it("redacts account email addresses into initials", () => {
-    const checkedAt = "2026-12-01T10:00:00.000Z";
-    const resetsAt = "2026-12-01T15:00:00.000Z";
-    const snapshot = buildSubscriptionUsageSnapshot(
-      new Map([
-        [
-          "env-1",
-          presentation({
-            driver: "claudeAgent",
-            checkedAt,
-            remainingUsedPercent: 30,
-            resetsAt,
-            email: "alice@example.com",
-          }),
-        ],
-      ]) as never,
-      "t3nitro://settings/usage?tab=limits",
-    );
+  it.each([
+    { displayName: undefined, expected: "AE" },
+    { displayName: "Work", expected: "Work" },
+    { displayName: "alice@example.com", expected: "AE" },
+  ])(
+    "redacts account emails while preserving custom names ($displayName)",
+    ({ displayName, expected }) => {
+      const checkedAt = "2026-12-01T10:00:00.000Z";
+      const resetsAt = "2026-12-01T15:00:00.000Z";
+      const snapshot = buildSubscriptionUsageSnapshot(
+        new Map([
+          [
+            "env-1",
+            presentation({
+              driver: "claudeAgent",
+              checkedAt,
+              remainingUsedPercent: 30,
+              resetsAt,
+              email: "alice@example.com",
+              ...(displayName ? { displayName } : {}),
+            }),
+          ],
+        ]) as never,
+        "t3nitro://settings/usage?tab=limits",
+      );
 
-    expect(snapshot.providers).toHaveLength(1);
-    const claude = snapshot.providers[0]!;
-    expect(claude.name).toBe("Claude");
-    expect(claude.windows[0]?.remaining).toBe(70);
-    expect(claude.windows[0]?.accounts?.[0]?.name).toBe("AE");
-    expect(JSON.stringify(snapshot)).not.toContain("alice@example.com");
-  });
+      expect(snapshot.providers).toHaveLength(1);
+      const claude = snapshot.providers[0]!;
+      expect(claude.name).toBe("Claude");
+      expect(claude.windows[0]?.remaining).toBe(70);
+      expect(claude.windows[0]?.accounts?.[0]?.name).toBe(expected);
+      expect(JSON.stringify(snapshot)).not.toContain("alice@example.com");
+    },
+  );
 
   it("throttles refreshes per environment by WIDGET_REFRESH_INTERVAL", async () => {
     const refresh = vi.fn(async (_id: string) => undefined);

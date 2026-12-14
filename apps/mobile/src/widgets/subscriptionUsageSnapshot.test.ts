@@ -51,20 +51,28 @@ function presentations(providers: readonly ServerProvider[] = [provider()]) {
 }
 
 describe("subscription widget snapshots", () => {
-  it("uses provider data and its observation time without exposing account emails", () => {
-    const snapshot = buildSubscriptionUsageSnapshot(
-      presentations([provider({ displayName: "private@example.com" })]),
-      deepLink,
-    );
-    expect(snapshot.checkedAt).toBe(now);
-    expect(snapshot.providers[0]).toMatchObject({
-      name: "Codex",
-      windows: [{ remaining: 60 }],
-      expiresAt: now + 10 * 60_000,
-    });
-    expect(snapshot.url).toBe(deepLink);
-    expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
-  });
+  it.each([
+    { displayName: undefined, expected: "PE" },
+    { displayName: "Work", expected: "Work" },
+    { displayName: "private@example.com", expected: "PE" },
+  ])(
+    "uses the observation time and hides account emails ($displayName)",
+    ({ displayName, expected }) => {
+      const snapshot = buildSubscriptionUsageSnapshot(
+        presentations([provider(displayName ? { displayName } : {})]),
+        deepLink,
+      );
+      expect(snapshot.checkedAt).toBe(now);
+      expect(snapshot.providers[0]).toMatchObject({
+        name: "Codex",
+        windows: [{ remaining: 60 }],
+        expiresAt: now + 10 * 60_000,
+      });
+      expect(snapshot.providers[0]?.windows[0]?.accounts?.[0]?.name).toBe(expected);
+      expect(snapshot.url).toBe(deepLink);
+      expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
+    },
+  );
   it("uses the freshest copy of an account across environments before pooling", () => {
     const input = presentations();
     input.set(EnvironmentId.make("other"), {
