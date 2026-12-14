@@ -951,7 +951,8 @@ it.layer(layerTest)("CodexDriver", (it) => {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const parent = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-missing-home-" });
-      const codexHome = NodePath.join(parent, "fresh");
+      // Configured homes are created at startup; only the implicit home waits for Codex login.
+      const codexHome = NodePath.join(parent, ".codex");
       parentWatches.set(parent, undefined);
       const homeChecks = yield* Queue.unbounded<boolean>();
       const watchedPath = yield* Deferred.make<string>();
@@ -963,8 +964,10 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex missing home",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        config: { ...CodexDriver.defaultConfig(), binaryPath: "fixture-codex" },
       }).pipe(
+        Effect.provideService(HostProcess.HomeDirectory, parent),
+        Effect.provideService(HostProcess.Environment, {}),
         Effect.provideService(FileSystem.FileSystem, {
           ...fs,
           exists: (path) =>

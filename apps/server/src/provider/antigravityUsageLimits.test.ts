@@ -142,6 +142,7 @@ describe("Antigravity usage limits", () => {
           signedIn: false,
           script: [
             `[ "$HOME" = ${USER_HOME} ] || { echo 'Error: Please sign in to view account usage.' >&2; exit 1; }`,
+            `[ -z "$AGY_CLI_FORCE_FILE_TOKEN_STORAGE" ] || exit 7`,
             `if [ "$1 $2" = "login --status" ]; then echo 'Signed in as person@x.com (Google OAuth).'; exit 0; fi`,
             `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
           ].join("\n"),

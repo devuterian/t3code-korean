@@ -243,11 +243,14 @@ export const makeAntigravityUsageProbe = Effect.fn("makeAntigravityUsageProbe")(
     }
     // No token file means the CLI keeps the sign-in itself (the 1.5 CLI prefers an unlocked macOS
     // Keychain), so it reads from the real home. A signed-out CLI answers "Please sign in".
-    const env = antigravityUsageEnvironment(
-      input.environment,
-      hasToken ? usageHome : undefined,
-      caBundlePath,
-    );
+    const env = {
+      ...antigravityUsageEnvironment(
+        input.environment,
+        hasToken ? usageHome : undefined,
+        caBundlePath,
+      ),
+      ...(hasToken ? { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1" } : {}),
+    };
     // Status verifies the login online. Keep it off the session and health check paths.
     const statusEmail = run(executable.executablePath, env, ["login", "--status"]).pipe(
       Effect.scoped,

@@ -2233,7 +2233,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             },
           ]),
           adapterRegistryLayer([codexInstanceId, workInstanceId]),
-          Layer.mock(ProjectService.ProjectService)({}),
+          Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
           Layer.mock(SecretRequests.SecretRequests)({}),
           Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
           Layer.mock(RemoteDelegation.RemoteDelegation)({}),
@@ -2310,7 +2310,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           }),
           ServerSettings.layerTest(),
           Layer.mock(ProviderRegistry.ProviderRegistry)({
-            getProviders: Effect.succeed([
+            getPublishedProviders: Effect.succeed([
               provider(availability === "already advertised" ? model : "muse-spark-1.3"),
             ]),
             refreshInstance: (instanceId) =>
@@ -2384,7 +2384,7 @@ describe("OrchestratorMcpService provider resolution", () => {
           },
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.sync(() => providers),
+          getPublishedProviders: Effect.sync(() => providers),
           refreshInstance: (instanceId) =>
             Effect.sync(() => {
               refreshedInstances.push(instanceId);

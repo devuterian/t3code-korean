@@ -59,17 +59,18 @@ export const resolveCodexHomeLayout = Effect.fn("resolveCodexHomeLayout")(functi
 ): Effect.fn.Return<CodexHomeLayout, never, Path.Path> {
   const path = yield* Path.Path;
   const home = yield* HostProcess.HomeDirectory;
-  const configuredHome =
-    config.homePath.trim() ||
-    (config.setupMode === "managed" ? "" : environment.CODEX_HOME?.trim()) ||
-    "";
+  const configuredHome = config.homePath.trim()
+    ? config.homePath
+    : config.setupMode === "managed"
+      ? undefined
+      : environment.CODEX_HOME;
   const sharedHomePath = resolveHomePath(path, home, configuredHome);
   const shadowHomePath = config.shadowHomePath.trim();
   if (shadowHomePath.length === 0) {
     return {
       mode: "direct",
       sharedHomePath,
-      effectiveHomePath: configuredHome.length > 0 ? sharedHomePath : undefined,
+      effectiveHomePath: configuredHome?.trim() ? sharedHomePath : undefined,
       continuationKey: `codex:home:${sharedHomePath}`,
     };
   }

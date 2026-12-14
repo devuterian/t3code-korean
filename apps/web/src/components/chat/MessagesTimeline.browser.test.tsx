@@ -561,6 +561,16 @@ describe("MessagesTimeline work rows", () => {
     ).toBeLessThan(2);
     await pinnedEnd("instant");
 
+    for (let frame = 1; frame <= 12; frame++) {
+      scrollTo.mockClear();
+      expect(
+        await distanceAfterResize(() => {
+          container.style.height = `${600 - frame * 12}px`;
+        }),
+      ).toBeLessThan(2);
+      expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "instant" }));
+    }
+
     // Normal streaming growth with a steady viewport still scrolls smoothly.
     await screen.rerender(
       <MessagesTimeline
@@ -577,7 +587,7 @@ describe("MessagesTimeline work rows", () => {
     expect(
       await distanceAfterResize(() => {
         lastRow.style.paddingBottom = "180px";
-        container.style.height = "300px";
+        container.style.height = "200px";
       }),
     ).toBeLessThan(2);
     expect(

@@ -904,10 +904,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const attachmentTargetKey = composerTargetKey(attachmentDraftTarget);
   // Reject async imports after a draft switch.
   const attachmentTargetKeyRef = useRef(attachmentTargetKey);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed attachment target key to a ref so async imports reject after a draft switch
-  useLayoutEffect(() => {
-    attachmentTargetKeyRef.current = attachmentTargetKey;
-  });
   const composerMountedRef = useRef(true);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks unmount so an awaited folder conversion cannot write into ChatView's reused promptRef
   useLayoutEffect(() => {
@@ -3367,7 +3363,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     !speechInput.freezesEditor;
   // Live refusal state, for a citation whose crop finishes preparing after the composer changed.
   const composerRefusesTextRef = useRef(!canInsertComposerText);
-  composerRefusesTextRef.current = !canInsertComposerText;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes the committed attachment target key to a ref so async imports reject after a draft switch
+  useLayoutEffect(() => {
+    attachmentTargetKeyRef.current = attachmentTargetKey;
+    composerRefusesTextRef.current = !canInsertComposerText;
+  });
 
   const readLiveComposerSelection = (): { start: number; end: number } => {
     const prompt = promptRef.current;
@@ -4212,8 +4212,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         // Held like a pasted attachment's download, so a send or stash waits for the citation
         // instead of leaving it to land in an emptied or already-sent draft.
         const draftKey = attachmentTargetKey;
-        pendingDraftWork.begin(draftKey);
-        try {
+        const attachRegion = async () => {
           const image = await crop();
           const promptBefore = promptRef.current;
           const cited = await addComposerAttachments([image], { citationComment: comment });
@@ -4222,9 +4221,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             throw new Error(gt`Your comment is still in the box. Cite the region again to retry.`);
           }
           return cited;
-        } finally {
-          pendingDraftWork.end(draftKey);
-        }
+        };
+        pendingDraftWork.begin(draftKey);
+        return attachRegion().finally(() => pendingDraftWork.end(draftKey));
       },
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.

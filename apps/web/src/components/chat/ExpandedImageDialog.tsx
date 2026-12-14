@@ -286,24 +286,27 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     video.pause();
     const seconds = video.currentTime;
     const capture = ++frameCaptureRef.current;
+    const captureFrame = async () => {
+      try {
+        const still = await readVideoFrame(actionUrl, seconds, video);
+        if (capture !== frameCaptureRef.current) return;
+        setFrame({ src: still, seconds });
+        setCiteMode(true);
+      } catch (error) {
+        if (capture !== frameCaptureRef.current) return;
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not capture the frame`,
+            description: error instanceof Error ? error.message : gt`The video could not be read.`,
+          }),
+        );
+      }
+    };
     setCapturingFrame(true);
-    try {
-      const still = await readVideoFrame(actionUrl, seconds, video);
-      if (capture !== frameCaptureRef.current) return;
-      setFrame({ src: still, seconds });
-      setCiteMode(true);
-    } catch (error) {
-      if (capture !== frameCaptureRef.current) return;
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not capture the frame`,
-          description: error instanceof Error ? error.message : gt`The video could not be read.`,
-        }),
-      );
-    } finally {
+    await captureFrame().finally(() => {
       if (capture === frameCaptureRef.current) setCapturingFrame(false);
-    }
+    });
   };
   const toggleCiteMode = () => {
     if (selecting) {
@@ -316,7 +319,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     }
   };
   const citeRegion = async (region: ImageRegion, comment: string) => {
-    if (!item || citableSrc === null) return;
+    if (!item || citableSrc === null || citing) return;
     const composer = composerRef?.current;
     if (!composer) {
       toastManager.add(
@@ -343,8 +346,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     const outlineColor = pendingRegionRef.current
       ? getComputedStyle(pendingRegionRef.current).borderTopColor
       : "";
-    setCiting(true);
-    try {
+    const attachRegion = async () => {
       const crop = async () => {
         const imageSrc = frame ? frame.src : await actionUrl();
         return point
@@ -365,17 +367,19 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         new Map(current).set(src, [...(current.get(src) ?? []), region]),
       );
       setPendingRegion((current) => (current === region ? null : current));
-    } catch (error) {
-      toastManager.add(
-        stackedThreadToast({
-          type: "error",
-          title: gt`Could not cite the region`,
-          description: error instanceof Error ? error.message : gt`The image could not be read.`,
-        }),
-      );
-    } finally {
-      setCiting(false);
-    }
+    };
+    setCiting(true);
+    await attachRegion()
+      .catch((error: unknown) => {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Could not cite the region`,
+            description: error instanceof Error ? error.message : gt`The image could not be read.`,
+          }),
+        );
+      })
+      .finally(() => setCiting(false));
   };
 
   const navigateImage = (direction: -1 | 1) => {

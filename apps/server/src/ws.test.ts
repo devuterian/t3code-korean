@@ -1608,6 +1608,16 @@ it.effect("shell snapshots omit idle children and older settled threads only on 
   }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+const configProviderRegistry = (
+  getProviders: Effect.Effect<ReadonlyArray<ServerProvider>>,
+  streamChanges: Stream.Stream<ReadonlyArray<ServerProvider>> = Stream.never,
+) => ({
+  getProviders,
+  streamChanges,
+  getPublishedProviders: getProviders,
+  streamPublishedChanges: Stream.concat(Stream.fromEffect(getProviders), streamChanges),
+});
+
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(BuiltInDrivers.SourceControlDrivers)({ kinds: [], loaded: () => [] }),
@@ -1887,12 +1897,7 @@ it.effect.each([
           resolveFileManagerRevealKind: () => Effect.succeed("file-explorer"),
           resolveSettledFileManagerRevealKind: () => Effect.succeed("file-explorer"),
         }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([]),
-          getPublishedProviders: Effect.succeed([]),
-          streamChanges: Stream.never,
-          streamPublishedChanges: Stream.never,
-        }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)(configProviderRegistry(Effect.succeed([]))),
         Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () =>
@@ -1949,6 +1954,7 @@ it.effect.each([
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -2168,10 +2174,7 @@ it.effect(
           resolveFileManagerRevealKind: () => Effect.succeed("file-explorer"),
           resolveSettledFileManagerRevealKind: () => Effect.succeed("file-explorer"),
         }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([]),
-          streamChanges: Stream.never,
-        }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)(configProviderRegistry(Effect.succeed([]))),
         Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Deferred.await(finishRemote).pipe(Effect.as(targets)),
@@ -2183,6 +2186,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -2305,10 +2309,7 @@ it.effect("a scratch folder whose Git check recovers after the snapshot reaches 
         resolveFileManagerRevealKind: () => Effect.undefined,
         resolveSettledFileManagerRevealKind: () => Effect.undefined,
       }),
-      Layer.mock(ProviderRegistry.ProviderRegistry)({
-        getProviders: Effect.succeed([]),
-        streamChanges: Stream.never,
-      }),
+      Layer.mock(ProviderRegistry.ProviderRegistry)(configProviderRegistry(Effect.succeed([]))),
       Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
       Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
         resolveTargets: () => Effect.succeed([]),
@@ -2569,9 +2570,9 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
         resolveSettledFileManagerRevealKind: () => Effect.undefined,
       }),
       Layer.mock(ProviderRegistry.ProviderRegistry)({
-        getProviders: Effect.sync(() => registryProviders),
-        streamChanges: Stream.fromQueue(providerChanges).pipe(
-          Stream.tap(() => Queue.offer(pulled, undefined)),
+        ...configProviderRegistry(
+          Effect.sync(() => registryProviders),
+          Stream.fromQueue(providerChanges).pipe(Stream.tap(() => Queue.offer(pulled, undefined))),
         ),
         refresh: () => Effect.sync(() => registryProviders),
         refreshWorkspaceSnapshot: () => Effect.sync(() => registryProviders),
@@ -2608,6 +2609,7 @@ it.effect("on-demand clients get provider config without workspace snapshots", (
       }),
       Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
         scratchRoot: Effect.succeedNone,
+        settledScratchRoot: Effect.succeedNone,
         namedProjectsRoot: process.cwd(),
       }),
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -3043,12 +3045,14 @@ it.effect(
           resolveFileManagerRevealKind: () => Effect.undefined,
           resolveSettledFileManagerRevealKind: () => Effect.undefined,
         }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed([initialProvider]),
-          streamChanges: Stream.fromQueue(providerChanges).pipe(
-            Stream.tap(() => Queue.offer(providerPulled, undefined)),
+        Layer.mock(ProviderRegistry.ProviderRegistry)(
+          configProviderRegistry(
+            Effect.succeed([initialProvider]),
+            Stream.fromQueue(providerChanges).pipe(
+              Stream.tap(() => Queue.offer(providerPulled, undefined)),
+            ),
           ),
-        }),
+        ),
         Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
           listInstances: Effect.succeed([
             {
@@ -3077,6 +3081,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -5622,19 +5627,21 @@ it.effect(
           resolveFileManagerRevealKind: () => Effect.undefined,
           resolveSettledFileManagerRevealKind: () => Effect.undefined,
         }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.sync(() => currentProviders),
-          streamChanges: Stream.unwrap(
-            PubSub.subscribe(providerChanges).pipe(
-              Effect.tap(() => Queue.offer(providerSubscribed, undefined)),
-              Effect.map((subscription) =>
-                Stream.fromSubscription(subscription).pipe(
-                  Stream.tap(() => Queue.offer(providerPulled, undefined)),
+        Layer.mock(ProviderRegistry.ProviderRegistry)(
+          configProviderRegistry(
+            Effect.sync(() => currentProviders),
+            Stream.unwrap(
+              PubSub.subscribe(providerChanges).pipe(
+                Effect.tap(() => Queue.offer(providerSubscribed, undefined)),
+                Effect.map((subscription) =>
+                  Stream.fromSubscription(subscription).pipe(
+                    Stream.tap(() => Queue.offer(providerPulled, undefined)),
+                  ),
                 ),
               ),
             ),
           ),
-        }),
+        ),
         Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
@@ -5646,6 +5653,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -6002,10 +6010,9 @@ it.effect(
           resolveFileManagerRevealKind: () => Effect.undefined,
           resolveSettledFileManagerRevealKind: () => Effect.undefined,
         }),
-        Layer.mock(ProviderRegistry.ProviderRegistry)({
-          getProviders: Effect.succeed(providers),
-          streamChanges: Stream.never,
-        }),
+        Layer.mock(ProviderRegistry.ProviderRegistry)(
+          configProviderRegistry(Effect.succeed(providers)),
+        ),
         Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
@@ -6017,6 +6024,7 @@ it.effect(
         }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           scratchRoot: Effect.succeedNone,
+          settledScratchRoot: Effect.succeedNone,
           namedProjectsRoot: process.cwd(),
         }),
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
@@ -6789,6 +6797,7 @@ it.effect(
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.succeed(providers),
+          getPublishedProviders: Effect.succeed(providers),
         }),
         Layer.mock(UsageLimitSources.UsageLimitSources)({
           current: Effect.succeed([]),

@@ -132,6 +132,9 @@ function harness(
   return { layer, calls };
 }
 
+// Pin the account so the spawn failure hits `gh auth token`, not the optional login probe.
+const pinnedHost = { "github.com": { account: "work" } };
+
 const spawnNotFound = (module: "ChildProcess" | "FileSystem") =>
   new VcsProcessSpawnError({
     operation: "GitHubCredentials.get",
@@ -154,7 +157,7 @@ describe("GitHubCredentials", () => {
   });
 
   it.effect("reports a missing gh executable only for a child-process not-found", () => {
-    const { layer, calls } = harness({}, [], {}, undefined, false, () =>
+    const { layer, calls } = harness(pinnedHost, [], {}, undefined, false, () =>
       Effect.fail(spawnNotFound("ChildProcess")),
     );
     return Effect.gen(function* () {
@@ -167,7 +170,7 @@ describe("GitHubCredentials", () => {
 
   it.effect("does not cache a missing working directory as a missing gh executable", () => {
     let attempts = 0;
-    const { layer, calls } = harness({}, [], {}, undefined, false, () =>
+    const { layer, calls } = harness(pinnedHost, [], {}, undefined, false, () =>
       ++attempts === 1
         ? Effect.fail(spawnNotFound("FileSystem"))
         : Effect.succeed({

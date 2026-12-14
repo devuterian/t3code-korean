@@ -199,32 +199,6 @@ export function ProviderAuthenticationSection({
     }
   }, [active, auth?.flowId, browserFlowId, interaction, query.error, gt, url]);
 
-  async function beginSignIn() {
-    if (pendingRef.current) return;
-    if (autoOpenBrowser && !window.desktopBridge) {
-      reservedBrowser.current = window.open("", "_blank");
-      if (reservedBrowser.current) reservedBrowser.current.opener = null;
-    }
-    const succeeded = await run(async () => {
-      const result = await start({
-        environmentId,
-        input: {
-          instanceId,
-          callbackMode: readProviderAuthCallbackMode(environmentId),
-          ...(methodId && auth?.methods?.some((method) => method.id === methodId)
-            ? { methodId }
-            : {}),
-        },
-      });
-      if (autoOpenBrowser && result._tag === "Success") setBrowserFlowId(result.value.flowId);
-      return result;
-    });
-    if (!succeeded) {
-      reservedBrowser.current?.close();
-      reservedBrowser.current = null;
-    }
-  }
-
   async function run<A, E>(
     command: () => Promise<AtomCommandResult<A, E>>,
     failureMessage?: string,
@@ -251,6 +225,32 @@ export function ProviderAuthenticationSection({
     pendingRef.current = false;
     setPending(false);
     return succeeded;
+  }
+
+  async function beginSignIn() {
+    if (pendingRef.current) return;
+    if (autoOpenBrowser && !window.desktopBridge) {
+      reservedBrowser.current = window.open("", "_blank");
+      if (reservedBrowser.current) reservedBrowser.current.opener = null;
+    }
+    const succeeded = await run(async () => {
+      const result = await start({
+        environmentId,
+        input: {
+          instanceId,
+          callbackMode: readProviderAuthCallbackMode(environmentId),
+          ...(methodId && auth?.methods?.some((method) => method.id === methodId)
+            ? { methodId }
+            : {}),
+        },
+      });
+      if (autoOpenBrowser && result._tag === "Success") setBrowserFlowId(result.value.flowId);
+      return result;
+    });
+    if (!succeeded) {
+      reservedBrowser.current?.close();
+      reservedBrowser.current = null;
+    }
   }
 
   async function send(response: ProviderAuthResponse) {

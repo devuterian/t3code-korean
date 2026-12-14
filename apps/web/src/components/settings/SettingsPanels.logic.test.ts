@@ -78,7 +78,7 @@ describe("telemetry setting locks", () => {
         },
       ]),
     ).toEqual([
-      { value: false, reason: "Example Corp turned off anonymous usage data.", managed: true },
+      { value: false, reason: "Example Corp turned off product usage data.", managed: true },
     ]);
   });
 

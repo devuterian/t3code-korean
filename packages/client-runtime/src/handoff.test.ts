@@ -52,7 +52,7 @@ describe("pending context handoff", () => {
   it("predicts no handoff when the target pool contains the account that last ran", () => {
     const poolId = ProviderInstanceId.make("pool_codex");
     const providers = [
-      { instanceId: from, driver: "codex", requiresNewThreadForModelChange: false },
+      { instanceId: from, driver: "codex" },
       {
         instanceId: poolId,
         driver: "codex",
@@ -64,22 +64,17 @@ describe("pending context handoff", () => {
       resolvePendingHandoff(projection, { instanceId: poolId, model: "other" }, providers),
     ).toBeNull();
   });
-  it("still previews a fresh native thread when a pooled model change requires one", () => {
-    const poolId = ProviderInstanceId.make("pool_codex");
-    const providers = [
-      { instanceId: from, driver: "codex", requiresNewThreadForModelChange: true },
-      {
-        instanceId: poolId,
-        driver: "codex",
-        pool: { role: "pool", memberInstanceIds: [from, to], droppedModels: [] },
-      },
-    ] as unknown as ServerProvider[];
+  it("keeps a native conversation when the new instance shares its continuation group", () => {
+    const providers = [from, to].map((instanceId) => ({
+      instanceId,
+      driver: "codex",
+      continuation: { groupKey: "codex:home:shared" },
+    })) as unknown as ServerProvider[];
     expect(
-      resolvePendingHandoff(projection, { instanceId: poolId, model: "other" }, providers)?.to
-        .model,
-    ).toBe("other");
+      resolvePendingHandoff(projection, { instanceId: to, model: "other" }, providers),
+    ).toBeNull();
     expect(
-      resolvePendingHandoff(projection, { instanceId: poolId, model: "source" }, providers),
+      resolvePendingHandoff(projection, { instanceId: to, model: "source" }, providers),
     ).toBeNull();
   });
   it("predicts a handoff to a pool that does not contain the account that last ran", () => {

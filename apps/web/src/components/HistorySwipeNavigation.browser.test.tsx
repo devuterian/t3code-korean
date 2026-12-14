@@ -1,6 +1,11 @@
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+} from "../hooks/useSettings";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 
 const navigateHistory = vi.hoisted(() => vi.fn());
@@ -10,6 +15,11 @@ function swipe(target: Element, deltaX: number) {
   for (const delta of [deltaX, 0]) {
     target.dispatchEvent(new WheelEvent("wheel", { deltaX: delta, bubbles: true, composed: true }));
   }
+}
+
+function setHistorySwipes(enabled: boolean) {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, historySwipeNavigation: enabled });
+  return { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
 }
 
 describe("HistorySwipeNavigation", () => {
@@ -41,6 +51,7 @@ describe("HistorySwipeNavigation", () => {
     ["a swipe that started in a closed dialog keeps the thread", "closed-dialog", 0, -130, false],
     ["swiping back over an open alert dialog keeps the thread", "alertdialog", 0, -130, false],
   ] as const)("%s", async (_name, scroller, scrollLeft, deltaX, navigates) => {
+    using _settings = setHistorySwipes(true);
     navigateHistory.mockReset();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     await using screen = await render(<HistorySwipeNavigation />);
@@ -77,9 +88,13 @@ describe("HistorySwipeNavigation", () => {
     expect(navigateHistory).toHaveBeenCalledTimes(navigates ? 1 : 0);
   });
 
-  it("a horizontal mouse wheel tick off macOS keeps the thread", async () => {
+  it.each([
+    ["a horizontal mouse wheel tick off macOS keeps the thread", "Win32", true],
+    ["a swipe with navigation turned off keeps the thread", "MacIntel", false],
+  ] as const)("%s", async (_name, platform, enabled) => {
+    using _settings = setHistorySwipes(enabled);
     navigateHistory.mockReset();
-    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue(platform);
     await using screen = await render(<HistorySwipeNavigation />);
     const content = screen.container.appendChild(document.createElement("div"));
     content.style.cssText = "height: 20px; width: 100px";
@@ -106,6 +121,7 @@ describe("HistorySwipeNavigation", () => {
       ],
     ],
   ] as const)("%s", async (_name, events) => {
+    using _settings = setHistorySwipes(true);
     navigateHistory.mockReset();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     await using screen = await render(<HistorySwipeNavigation />);
@@ -134,6 +150,7 @@ describe("HistorySwipeNavigation", () => {
     ],
     ["a single diagonal event past the trigger keeps the thread", [[-130, 100]], false],
   ] as const)("%s", async (_name, events, navigates) => {
+    using _settings = setHistorySwipes(true);
     navigateHistory.mockReset();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
     await using screen = await render(<HistorySwipeNavigation />);
