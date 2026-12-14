@@ -325,36 +325,43 @@
   "54522": {
     "title": "fix(server): release the old Codex writer when switching accounts mid-turn",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   },
   "54744": {
     "title": "perf(server): skip unchanged index writes while replies stream",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   },
   "55183": {
     "title": "fix(mcp): delegates run on the user's default provider when several list the model",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   },
   "55213": {
     "title": "fix(server): send dictionary terms to OpenRouter dictation models",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   },
   "55230": {
     "title": "fix(usage): exclude offline environments from live usage limits",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   },
   "55278": {
     "title": "fix(server): find the Claude sign-in link when the CLI prints it after text",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   },
   "55385": {
     "title": "fix: keep incoming agent questions from interrupting dictation",
     "asked": "2026-12-14",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-14"
   }
 }
