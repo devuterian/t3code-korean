@@ -8537,6 +8537,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             type: "provider-session.detach",
             providerSessionId: releasedSession.id,
             detail: "Account pool failover.",
+            ...(replaced.sessionTransition?.type === "replace" &&
+            replaced.sessionTransition.handoffProviderThread !== undefined
+              ? {
+                  handoffProviderThread: replaced.sessionTransition.handoffProviderThread,
+                  handoffRunId: run.id,
+                }
+              : {}),
           },
         } satisfies PendingOrchestrationEffectV2,
       ]);

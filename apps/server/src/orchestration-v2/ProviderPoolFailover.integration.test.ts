@@ -54,6 +54,7 @@ const minutes = (count: number) => count * 60_000;
 interface PoolAdapterState {
   /** The next started turn fails with this reset time, whichever member starts it. */
   readonly failNextStart: string | null;
+  readonly handoff?: { readonly reject: boolean; readonly calls: string[] };
   readonly holdTurn: Deferred.Deferred<void> | null;
   readonly started: ReadonlyArray<{
     readonly instanceId: ProviderInstanceId;
@@ -118,7 +119,23 @@ function makePoolAdapter(
                 updatedAt: createdAt,
               } satisfies OrchestrationV2ProviderThread;
             }),
-          resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
+          resumeThread: ({ providerThread }) =>
+            Effect.gen(function* () {
+              (yield* Ref.get(state)).handoff?.calls.push(`resume:${instanceId}`);
+              return providerThread;
+            }),
+          unloadThread: ({ providerThread, awaitClosed }) =>
+            Effect.gen(function* () {
+              const { handoff } = yield* Ref.get(state);
+              if (!handoff || !awaitClosed) return;
+              handoff.calls.push(`release:${providerThread.providerInstanceId}`);
+              if (handoff.reject) {
+                return yield* new ProviderAdapter.ProviderAdapterCloseSessionError({
+                  driver,
+                  providerSessionId: sessionInput.providerSessionId,
+                });
+              }
+            }),
           startTurn: (input) =>
             Effect.gen(function* () {
               const prompt = input.message.text;
@@ -500,66 +517,86 @@ it.live("moves a limited Claude turn to the other account with a summary handoff
   ),
 );
 
-it.live("moves a limited shared-home turn to the other account with a native resume", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const cwd = yield* checkpointWorkspace("pool-failover-shared");
-      const threadId = ThreadId.make("thread:pool-failover-shared");
-      const resetAt = DateTime.formatIso(
-        DateTime.makeUnsafe(DateTime.toEpochMillis(yield* DateTime.now) + minutes(30)),
-      );
-      const state = yield* Ref.make<PoolAdapterState>({
-        failNextStart: null,
-        holdTurn: null,
-        started: [],
-      });
-      const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
-        makeProvider(first, "Codex", "codex:home:shared"),
-        makeProvider(second, "Codex 2", "codex:home:shared"),
-      ]);
-      const projection = yield* Effect.gen(function* () {
-        const orchestrator = yield* Orchestrator.OrchestratorV2;
-        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-        yield* createThread(threadId, cwd, poolId);
-        const warmed = yield* awaitRunStatus(threadId, "completed");
-        yield* sendMessage(threadId, "warm");
-        yield* Fiber.join(warmed);
-        yield* worker.drain();
-        yield* Ref.update(state, (current) => ({ ...current, failNextStart: resetAt }));
-        const completed = yield* awaitRunStatus(threadId, "completed");
-        yield* sendMessage(threadId, "limited");
-        yield* Fiber.join(completed);
-        yield* worker.drain();
-        return yield* orchestrator.getThreadProjection(threadId);
-      }).pipe(
-        Effect.provide(
-          ProviderReplayHarness.layerWithRegistry(
-            { name: "pool-failover-shared" },
-            makeRegistry({ first: "codex:home:shared", second: "codex:home:shared" }, state),
-            { settings, poolCatalog: makeCatalog(providers) },
+it.live.each(["released", "blocked"] as const)(
+  "only resumes a limited shared-home turn after the old writer closes (%s)",
+  (outcome) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const cwd = yield* checkpointWorkspace("pool-failover-shared");
+        const threadId = ThreadId.make("thread:pool-failover-shared");
+        const resetAt = DateTime.formatIso(
+          DateTime.makeUnsafe(DateTime.toEpochMillis(yield* DateTime.now) + minutes(30)),
+        );
+        const state = yield* Ref.make<PoolAdapterState>({
+          failNextStart: null,
+          holdTurn: null,
+          started: [],
+        });
+        const providers = yield* Ref.make<ReadonlyArray<ServerProvider>>([
+          makeProvider(first, "Codex", "codex:home:shared"),
+          makeProvider(second, "Codex 2", "codex:home:shared"),
+        ]);
+        const projection = yield* Effect.gen(function* () {
+          const orchestrator = yield* Orchestrator.OrchestratorV2;
+          const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+          yield* createThread(threadId, cwd, poolId);
+          const warmed = yield* awaitRunStatus(threadId, "completed");
+          yield* sendMessage(threadId, "warm");
+          yield* Fiber.join(warmed);
+          yield* worker.drain();
+          yield* Ref.update(state, (current) => ({
+            ...current,
+            failNextStart: resetAt,
+            handoff: { reject: outcome === "blocked", calls: [] },
+          }));
+          const completed = yield* awaitEvent(
+            threadId,
+            (event) =>
+              event.type === "run.updated" &&
+              (event.payload.status === "completed" || event.payload.status === "failed"),
+          );
+          yield* sendMessage(threadId, "limited");
+          yield* Fiber.join(completed);
+          yield* worker.drain();
+          return yield* orchestrator.getThreadProjection(threadId);
+        }).pipe(
+          Effect.provide(
+            ProviderReplayHarness.layerWithRegistry(
+              { name: "pool-failover-shared" },
+              makeRegistry({ first: "codex:home:shared", second: "codex:home:shared" }, state),
+              { settings, poolCatalog: makeCatalog(providers) },
+            ),
           ),
-        ),
-      );
+        );
 
-      const run = projection.runs[1];
-      assert.equal(run?.status, "completed");
-      const attempts = projection.attempts.filter((attempt) => attempt.runId === run?.id);
-      assert.deepEqual(
-        attempts.map((attempt) => attempt.status),
-        ["failed", "completed"],
-      );
-      assert.notEqual(attempts[0]?.providerInstanceId, attempts[1]?.providerInstanceId);
-      assert.lengthOf(projection.contextHandoffs, 0);
-      const resumed = projection.providerThreads.find(
-        (candidate) => candidate.id === run?.providerThreadId,
-      );
-      assert.equal(resumed?.providerInstanceId, attempts[1]?.providerInstanceId);
-      assert.equal(
-        resumed?.nativeThreadRef?.nativeId,
-        `native-thread:${attempts[0]?.providerInstanceId}:${threadId}`,
-      );
-    }),
-  ),
+        const run = projection.runs[1];
+        const attempts = projection.attempts.filter((attempt) => attempt.runId === run?.id);
+        const { started, handoff } = yield* Ref.get(state);
+        const release = `release:${attempts[0]?.providerInstanceId}`;
+        if (outcome === "blocked") {
+          assert.deepEqual(handoff?.calls, [release]);
+          assert.equal(run?.status, "failed");
+          assert.lengthOf(started, 2);
+          return;
+        }
+        assert.deepEqual(handoff?.calls, [release, `resume:${attempts[1]?.providerInstanceId}`]);
+        assert.equal(run?.status, "completed");
+        assert.deepEqual(
+          attempts.map((attempt) => attempt.status),
+          ["failed", "completed"],
+        );
+        assert.notEqual(attempts[0]?.providerInstanceId, attempts[1]?.providerInstanceId);
+        assert.lengthOf(projection.contextHandoffs, 0);
+        const resumed = projection.providerThreads.find(
+          (candidate) => candidate.id === run?.providerThreadId,
+        );
+        assert.equal(resumed?.providerInstanceId, attempts[1]?.providerInstanceId);
+        assert.equal(
+          resumed?.nativeThreadRef?.nativeId,
+          `native-thread:${attempts[0]?.providerInstanceId}:${threadId}`,
+        );
+      }),
+    ),
 );
 
 it.live("fails the run with the pool's earliest reset when every account is cooling", () =>
