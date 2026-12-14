@@ -3187,10 +3187,48 @@ const make = Effect.gen(function* () {
       const providers = withWorkspaceModels(
         toScan.length > 0 ? yield* loadProviders : machineProviders,
         cwd,
-      );
+      ).filter((provider) => provider.pool?.role !== "member");
       const inherited = parent?.thread.modelSelection;
       const searchTerms =
         input.search?.normalize("NFD").toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+      // Snapshots list instances any project enables; delegate_task checks the caller's project.
+      const callerConstraints = (provider: ServerProvider) =>
+        providerConstraints(
+          enabledForCaller(provider) ? provider : { ...provider, enabled: false },
+          orchestrationCapableInstanceIds.has(provider.instanceId),
+        );
+      const projectRead =
+        parent === undefined
+          ? Option.some(Option.none())
+          : yield* projects.getById(parent.thread.projectId).pipe(Effect.option);
+      // A failed read could hide the project's own default, so report none rather than the global one.
+      const defaultSelection = Option.match(projectRead, {
+        onNone: () => null,
+        onSome: (project) =>
+          resolveProjectSettings(
+            settings,
+            parent?.thread.projectId ?? null,
+            Option.getOrNull(project),
+          ).settings.defaultModelSelection,
+      });
+      const defaultProvider = providers.find(
+        (provider) => provider.instanceId === defaultSelection?.instanceId,
+      );
+      const defaultSlug =
+        !defaultSelection ||
+        defaultProvider === undefined ||
+        callerConstraints(defaultProvider).length > 0
+          ? undefined
+          : (advertisedModel(defaultProvider, defaultSelection.model)?.slug ??
+            antigravitySuffixedModel(defaultProvider, defaultSelection.model)?.model);
+      const defaultModel =
+        defaultProvider !== undefined &&
+        visibleModels(
+          defaultProvider,
+          settings.providerModelPreferences?.[defaultProvider.instanceId],
+        ).some((model) => model.slug === defaultSlug)
+          ? defaultSlug
+          : undefined;
       return {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
@@ -3203,56 +3241,55 @@ const make = Effect.gen(function* () {
               ?.models.find((model) => model.slug === inherited?.model)?.capabilities
               ?.optionDescriptors,
           ) ?? [],
+        ...(defaultProvider === undefined || defaultModel === undefined
+          ? {}
+          : { defaultProviderInstanceId: defaultProvider.instanceId, defaultModel }),
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
-        providers: providers
-          .filter((provider) => provider.pool?.role !== "member")
-          .map((provider) => {
-            // Snapshots list instances any project enables; delegate_task checks the caller's project.
-            const constraints = providerConstraints(
-              enabledForCaller(provider) ? provider : { ...provider, enabled: false },
-              orchestrationCapableInstanceIds.has(provider.instanceId),
+        providers: providers.map((provider) => {
+          const constraints = callerConstraints(provider);
+          const isFavorite = (model: ServerProviderModel) =>
+            (settings.favorites ?? []).some(
+              (favorite) =>
+                favorite.provider === provider.instanceId &&
+                resolveModelFavoriteSlug([provider], favorite) === model.slug,
             );
-            const isFavorite = (model: ServerProviderModel) =>
-              (settings.favorites ?? []).some(
-                (favorite) =>
-                  favorite.provider === provider.instanceId &&
-                  resolveModelFavoriteSlug([provider], favorite) === model.slug,
-              );
-            const { listed, omitted } = listCapabilityModels({
-              provider,
-              preferences: settings.providerModelPreferences?.[provider.instanceId],
-              searchTerms,
-              isPinned: (model) =>
-                model.isCustom ||
-                (inherited?.instanceId === provider.instanceId && inherited.model === model.slug) ||
-                isFavorite(model),
-            });
-            return {
-              providerInstanceId: provider.instanceId,
-              driverKind: provider.driver,
-              displayName: provider.displayName ?? null,
-              models: listed.map((model) => {
-                const options = model.capabilities?.optionDescriptors ?? [];
-                return {
-                  id: model.slug,
-                  ...(model.name.toLowerCase() === model.slug.toLowerCase()
-                    ? {}
-                    : { label: model.name }),
-                  ...(options.length === 0 ? {} : { options: options.map(capabilityModelOption) }),
-                  ...(isFavorite(model) ? { favorite: true as const } : {}),
-                };
-              }),
-              ...(omitted === 0 ? {} : { omittedModels: omitted }),
-              ...(provider.supportedRuntimeModes === undefined ||
-              provider.supportedRuntimeModes.length === 0
-                ? {}
-                : { runtimeModes: [...provider.supportedRuntimeModes] }),
-              canRunChildTask: constraints.length === 0,
-              canRunCrossProviderChildTask: constraints.length === 0,
-              constraints: [...constraints],
-            };
-          }),
+          const { listed, omitted } = listCapabilityModels({
+            provider,
+            preferences: settings.providerModelPreferences?.[provider.instanceId],
+            searchTerms,
+            isPinned: (model) =>
+              model.isCustom ||
+              (inherited?.instanceId === provider.instanceId && inherited.model === model.slug) ||
+              (provider.instanceId === defaultProvider?.instanceId &&
+                model.slug === defaultModel) ||
+              isFavorite(model),
+          });
+          return {
+            providerInstanceId: provider.instanceId,
+            driverKind: provider.driver,
+            displayName: provider.displayName ?? null,
+            models: listed.map((model) => {
+              const options = model.capabilities?.optionDescriptors ?? [];
+              return {
+                id: model.slug,
+                ...(model.name.toLowerCase() === model.slug.toLowerCase()
+                  ? {}
+                  : { label: model.name }),
+                ...(options.length === 0 ? {} : { options: options.map(capabilityModelOption) }),
+                ...(isFavorite(model) ? { favorite: true as const } : {}),
+              };
+            }),
+            ...(omitted === 0 ? {} : { omittedModels: omitted }),
+            ...(provider.supportedRuntimeModes === undefined ||
+            provider.supportedRuntimeModes.length === 0
+              ? {}
+              : { runtimeModes: [...provider.supportedRuntimeModes] }),
+            canRunChildTask: constraints.length === 0,
+            canRunCrossProviderChildTask: constraints.length === 0,
+            constraints: [...constraints],
+          };
+        }),
         features: {
           appOwnedSubagents: true,
           asyncPolling: true,
