@@ -1,5 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
+  pruneDeferredUserInput,
   setPendingUserInputCustomAnswer,
   type PendingUserInputDraftAnswer,
   type PendingUserInputQuestion,
@@ -19,6 +20,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { create } from "zustand";
+import { appAtomRegistry } from "./rpc/atomRegistry";
 import {
   type ComposerThreadTarget,
   composerTargetKey,
@@ -453,6 +455,11 @@ function returnUnsentAnswersToThreadDraft(
 // ending, or a reload over drafts for requests resolved meanwhile. One listener,
 // so unsent answers and their chips are read before their drafts are pruned.
 onThreadRequestsResolved(({ environmentId, threadId, pendingRequestIds, unansweredRequestIds }) => {
+  pruneDeferredUserInput(
+    appAtomRegistry,
+    scopedThreadKey({ environmentId, threadId }),
+    pendingRequestIds,
+  );
   pruneResolvedTrackedPendingRequests(environmentId, threadId, pendingRequestIds);
   returnUnsentAnswersToThreadDraft(environmentId, threadId, unansweredRequestIds);
   usePendingUserInputAnswers.setState(

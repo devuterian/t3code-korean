@@ -16,6 +16,7 @@ import {
 } from "@t3tools/contracts";
 
 import { act, render, stubGlobal } from "../../test/render";
+import { useComposerTypingGuard } from "../components/chat/useComposerTypingGuard";
 import { GlobalVoiceInputIndicator } from "../components/chat/GlobalVoiceInputIndicator";
 import { VoiceInputSetup } from "../components/chat/VoiceInputSetup";
 import type { createBrowserVoiceInputPlatform } from "./browserVoiceInput";
@@ -273,10 +274,12 @@ function Probe(props: {
   readonly showWizard?: boolean;
   readonly ownerKey?: string;
   readonly watchQuestions?: (() => () => void) | undefined;
+  readonly disabled?: boolean | undefined;
   readonly persistent?: boolean;
   readonly acceptsAudio?: boolean;
 }) {
   const value = useEnvironmentSpeechInput({
+    disabled: props.disabled,
     environmentId: THREAD_ENV as EnvironmentId,
     projectId: props.projectId as ProjectId | undefined,
     projectName: props.projectName,
@@ -316,6 +319,28 @@ function Probe(props: {
     />
   ) : null;
 }
+
+it("preserves dictation when an approval and a question arrive together", async () => {
+  setup({ destination: "env-a" });
+  function Draft({ pending }: { readonly pending: boolean }) {
+    const guard = useComposerTypingGuard(
+      "voice-draft",
+      pending ? ["approval", "question"] : [],
+      "local:voice-draft",
+      pending ? "question" : null,
+    );
+    return (
+      <Probe ownerKey="voice-draft" disabled={pending && !guard.heldRequestIds.has("approval")} />
+    );
+  }
+  await using screen = await render(<Draft pending={false} />);
+  await act(() => mocks.voice.start());
+  await screen.rerender(<Draft pending />);
+  expect(mocks.voice.state.phase).toBe("recording");
+  await act(() => mocks.voice.stop());
+  expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("dictated", expect.anything());
+  await screen.rerender(<Draft pending={false} />);
+});
 
 function expectNoAudioSent() {
   expect(mocks.platforms).toEqual([]);

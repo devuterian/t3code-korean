@@ -79,7 +79,8 @@ export function useComposerTypingGuard(
     dispatch({ type: "reveal", requestId: deferredId });
   };
   return {
-    heldRequestIds: state.held,
+    // Showing an approval disables the draft editor and cancels its active microphone session.
+    heldRequestIds: dictating ? new Set(requestIds) : state.held,
     questionDeferred,
     openQuestion,
     onDraftChange,

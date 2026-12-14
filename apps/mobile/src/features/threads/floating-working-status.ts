@@ -27,6 +27,7 @@ export type FloatingWorkingStatus =
       readonly kind: "stop";
       readonly label: string;
       readonly unresponsive: boolean;
+      readonly question: FloatingStatusAction | null;
       readonly action: FloatingStatusAction | null;
     }
   | {

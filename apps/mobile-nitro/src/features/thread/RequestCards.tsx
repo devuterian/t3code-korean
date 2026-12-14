@@ -327,6 +327,19 @@ type PendingUserInputCardProps = {
   readonly composerShowsStop: boolean;
 };
 
+function QuestionStop(props: PendingUserInputCardProps & { readonly collapsed: boolean }) {
+  const theme = useTheme();
+  return props.onStop ? (
+    <View
+      layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+      style={props.collapsed ? undefined : { background: theme.dangerBackground, cornerRadius: 22 }}
+    >
+      <Icon name="stop.fill" size={13} color={theme.danger} />
+      {props.canOperate ? <StopOverlay onStop={props.onStop} /> : null}
+    </View>
+  ) : null;
+}
+
 export function PendingUserInputCard(
   props: PendingUserInputCardProps & { readonly dictating: boolean },
 ) {
@@ -336,13 +349,16 @@ export function PendingUserInputCard(
   const id = props.request.requestId;
   if (props.dictating || deferred === id) {
     return (
-      <View layout={{ flexDirection: "row", justifyContent: "center" }}>
+      <View
+        layout={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+      >
         <Button
           compact
           label={m(msg("Agent has a question"))}
           disabled={props.dictating}
           onPress={() => openDictationQuestion(appAtomRegistry, key, id, isDictating(key))}
         />
+        {props.composerShowsStop ? null : <QuestionStop {...props} collapsed />}
       </View>
     );
   }
@@ -359,15 +375,7 @@ function QuestionCard(props: PendingUserInputCardProps) {
   const answers = buildPendingUserInputAnswers(request.questions, drafts);
   const canRespond = request.responseCapability !== "not_resumable";
   const disabled = !canRespond || responding;
-  const stop = props.onStop ? (
-    <View
-      layout={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-      style={collapsed ? undefined : { background: theme.dangerBackground, cornerRadius: 22 }}
-    >
-      <Icon name="stop.fill" size={13} color={theme.danger} />
-      {props.canOperate ? <StopOverlay onStop={props.onStop} /> : null}
-    </View>
-  ) : null;
+  const stop = <QuestionStop {...props} collapsed={collapsed} />;
 
   if (collapsed) {
     const count = request.questions.length;

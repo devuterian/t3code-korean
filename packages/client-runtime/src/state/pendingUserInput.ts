@@ -14,6 +14,18 @@ export const deferredUserInputAtom = Atom.family((scopedThreadKey: string) =>
   ),
 );
 
+/** A different client can answer after the recording and its request subscription end. */
+export function pruneDeferredUserInput(
+  registry: AtomRegistry.AtomRegistry,
+  threadKey: string,
+  pendingRequestIds: readonly string[],
+) {
+  const id = registry.get(deferredRequests).get(threadKey);
+  if (id !== undefined && !pendingRequestIds.includes(id)) {
+    registry.set(deferredUserInputAtom(threadKey), null);
+  }
+}
+
 /** An unloaded thread (undefined) cannot resolve a question. Ending dictation cannot open it. */
 export function deferredUserInputId(
   previous: string | null,

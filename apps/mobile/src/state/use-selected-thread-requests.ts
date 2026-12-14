@@ -47,6 +47,7 @@ import { Atom } from "effect/reactivity";
 import { environmentThreadDetails, threadEnvironment } from "./threads";
 import {
   buildPendingUserInputAnswers,
+  pruneDeferredUserInput,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
   type PendingUserInputDraftAnswer,
@@ -136,6 +137,7 @@ function pruneResolvedRequestDrafts(
   );
   const discard = new Set(resolvedQuestionDraftKeys(resolved, prefix, unansweredRequestIds));
   const threadKey = scopedThreadKey(environmentId, threadId);
+  pruneDeferredUserInput(appAtomRegistry, threadKey, pendingRequestIds);
   for (const key of resolved) {
     resolveQuestionImagePreparations(key, discard.has(key) ? null : threadKey);
     if (attachmentDrafts[key]) clearComposerDraft(key);

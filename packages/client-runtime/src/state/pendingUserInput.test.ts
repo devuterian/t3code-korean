@@ -7,6 +7,7 @@ import {
   deferredUserInputAtom,
   deferDictationQuestions,
   openDictationQuestion,
+  pruneDeferredUserInput,
   isPendingUserInputOptionSelected,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
@@ -187,6 +188,12 @@ describe("dictation questions", () => {
     openDictationQuestion(registry, key, "first", false);
     expect(registry.get(deferredUserInputAtom(key))).toBeNull();
     registry.set(pending, requests("later"));
+    expect(registry.get(deferredUserInputAtom(key))).toBeNull();
+    const release = deferDictationQuestions(registry, key, pending);
+    release();
+    pruneDeferredUserInput(registry, key, ["later"]);
+    expect(registry.get(deferredUserInputAtom(key))).toBe("later");
+    pruneDeferredUserInput(registry, key, []);
     expect(registry.get(deferredUserInputAtom(key))).toBeNull();
     registry.dispose();
   });
