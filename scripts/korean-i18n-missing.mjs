@@ -1,13 +1,20 @@
 // Lists Korean catalog entries that still need work: `node scripts/korean-i18n-missing.mjs [--json out]`.
 // An entry needs work when ko.json still holds the English text (new key from `gt generate`) or
-// uses 합쇼체. Product names and pure variable strings that stay English are skipped.
+// uses 합쇼체 or a conflicting fork term. Product names and pure variable strings are skipped.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 const ROOT = NodePath.join(import.meta.dirname, "..");
 const APPS = ["web", "mobile", "desktop"];
-const FORMAL =
-  /(합니다|입니다|됩니다|습니다|ㅂ니다|십시오|하시겠|해 주세요|주십시오|습니까|십니까)/;
+const isFormal = (value) =>
+  /ㅂ니[다까]|십시오|하시겠|해 주세요/.test(value) ||
+  // Hangul syllables have 28 final consonant slots. Final ㅂ (slot 17) also covers 엽니다 and 채웁니다.
+  value
+    .matchAll(/([가-힣])니[다까]/gu)
+    .some(([, syllable]) => (syllable.charCodeAt(0) - 0xac00) % 28 === 17);
+const hasConflictingTerm = (source, translation) =>
+  (/\bproviders?\b/i.test(source) && /제공자|공급자/.test(translation)) ||
+  (/\b(?:un)?snooz/i.test(source) && translation.includes("다시 알림"));
 const KEEP_ENGLISH = new Set([
   "CPU",
   "Conventional Commits",
@@ -77,7 +84,8 @@ for (const app of APPS) {
       JSON.stringify(value) === JSON.stringify(source) &&
       !KEEP_ENGLISH.has(text(source)) &&
       words(source).length > 0;
-    if (untranslated || FORMAL.test(text(value))) {
+    const translation = text(value);
+    if (untranslated || isFormal(translation) || hasConflictingTerm(text(source), translation)) {
       report[app].push({ key, en: source, ko: untranslated ? null : value });
     }
   }

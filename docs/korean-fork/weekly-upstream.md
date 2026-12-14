@@ -75,7 +75,7 @@ that is only `gt()` versus a fork wrapper no longer happens; take upstream.
 
 ```sh
 (cd apps/web && vp run i18n:generate); (cd apps/mobile && vp run i18n:generate); (cd apps/desktop && vp run i18n:generate)
-node scripts/korean-i18n-missing.mjs --json /tmp/t3k-missing.json   # English left in ko.json, or 합쇼체
+node scripts/korean-i18n-missing.mjs --json /tmp/t3k-missing.json   # English, 합쇼체, or conflicting terms
 node scripts/i18n-check.ts                                          # catalogs match the source
 ```
 
@@ -96,7 +96,9 @@ titles/statuses, short verbs for buttons, `~해요` for descriptions and errors,
 thread 스레드, project 프로젝트, worktree 워크트리, environment 환경,
 provider 프로바이더, agent 에이전트, subagent 서브에이전트, diff 변경 사항,
 pull request 풀 리퀘스트, archive 보관, settle 정리, snooze 미루기,
-composer 입력창, side chat 사이드 채팅. Check with
+composer 입력창, side chat 사이드 채팅. Run `node scripts/korean-i18n-missing.mjs`
+again and confirm all three counts are zero. It catches endings such as 엽니다
+and 채웁니다 that a fixed list misses. Also check with
 `git grep -nE "(합니다|입니다|됩니다|습니다|ㅂ니다|십시오|하시겠|해 주세요|주십시오|습니까|십니까)" -- apps/web/src/i18n apps/mobile/src/i18n apps/desktop/src/i18n`
 (must print nothing).
 
