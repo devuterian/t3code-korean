@@ -1439,6 +1439,13 @@ it.effect(
 it.effect.each([
   { resume: "native resume", supportsNativeResume: true, minutes: 2 },
   { resume: "native resume and a viewer", supportsNativeResume: true, viewed: true, minutes: 8 },
+  {
+    resume: "a viewer and a configured timeout",
+    supportsNativeResume: true,
+    viewed: true,
+    configured: true,
+    minutes: 1,
+  },
   { resume: "no native resume", supportsNativeResume: false, minutes: 30 },
   {
     resume: "turn resume but no restart resume",
@@ -1455,7 +1462,14 @@ it.effect.each([
   },
 ])(
   "ProviderSessionManagerV2 releases an idle session with $resume after $minutes minutes",
-  ({ supportsNativeResume, canResumeAfterRestart, runtimeIdleTimeoutMs, viewed, minutes }) =>
+  ({
+    supportsNativeResume,
+    canResumeAfterRestart,
+    runtimeIdleTimeoutMs,
+    viewed,
+    minutes,
+    configured,
+  }) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       const capabilities = {
@@ -1495,7 +1509,7 @@ it.effect.each([
         }
         yield* TestClock.adjust(minutes * 60_000 - 1_000);
         assert.isTrue(yield* manager.isLive(providerSessionId));
-        if (viewed) {
+        if (viewed && !configured) {
           assert.deepEqual((yield* Ref.get(state)).unloadedNativeThreadIds, ["before-clear"]);
         }
         yield* TestClock.adjust("1 second");
@@ -1507,6 +1521,13 @@ it.effect.each([
             capabilities,
             ...(canResumeAfterRestart === undefined ? {} : { canResumeAfterRestart }),
             ...(runtimeIdleTimeoutMs === undefined ? {} : { runtimeIdleTimeoutMs }),
+            ...(configured
+              ? {
+                  serverSettingsLayer: ServerSettings.layerTest({
+                    providerSessionIdleTimeoutMinutes: minutes,
+                  }),
+                }
+              : {}),
           }),
         ),
       );

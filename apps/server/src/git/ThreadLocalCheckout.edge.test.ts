@@ -584,20 +584,23 @@ describe("boundaries", () => {
       expect(result.previousWorktreePath).toBe(target);
     }).pipe(Effect.provide(gitLayer)),
   );
-  it.effect("empty pre-existing directories survive metadata rollback", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const f = yield* makeFixture();
-      yield* fs.makeDirectory(`${f.local}/empty/nested`, { recursive: true });
-      yield* fs.makeDirectory(`${f.worktree}/empty/nested`, { recursive: true });
-      yield* fs.writeFileString(`${f.worktree}/empty/nested/notes`, "moving notes\n");
-      expectCode(
-        yield* Effect.exit(makeHarness({ fixture: f, dispatchFails: true }).move()),
-        "operation_failed",
-      );
-      expect(yield* fs.exists(`${f.local}/empty/nested`)).toBe(true);
-      expect(yield* fs.exists(`${f.local}/empty/nested/notes`)).toBe(false);
-    }).pipe(Effect.provide(gitLayer)),
+  it.effect.each(["staged", "untracked"] as const)(
+    "empty pre-existing directories survive metadata rollback (%s)",
+    (kind) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const f = yield* makeFixture();
+        yield* fs.makeDirectory(`${f.local}/empty/nested`, { recursive: true });
+        yield* fs.makeDirectory(`${f.worktree}/empty/nested`, { recursive: true });
+        yield* fs.writeFileString(`${f.worktree}/empty/nested/notes`, "moving notes\n");
+        if (kind === "staged") yield* f.git(f.worktree, ["add", "empty/nested/notes"]);
+        expectCode(
+          yield* Effect.exit(makeHarness({ fixture: f, dispatchFails: true }).move()),
+          "operation_failed",
+        );
+        expect(yield* fs.exists(`${f.local}/empty/nested`)).toBe(true);
+        expect(yield* fs.exists(`${f.local}/empty/nested/notes`)).toBe(false);
+      }).pipe(Effect.provide(gitLayer)),
   );
   it.effect("refuses a mid-merge checkout even when the worktree is detached", () =>
     Effect.gen(function* () {

@@ -600,7 +600,14 @@ const make = Effect.gen(function* () {
           maxOutputBytes: 1024,
         });
         if (expanded.exitCode !== 0 || expanded.stdoutTruncated) return undefined;
-        const url = expanded.stdout.trim().replace(/^file:\/\//, "");
+        const location = expanded.stdout.trim();
+        // Only a network remote can use tracking refs. A missing local repository proves nothing.
+        if (
+          /^(?:git|ssh|https?):\/\//.test(location) ||
+          (!location.startsWith("file:") && /^(?:[^/@:]+@)?[a-zA-Z0-9.-]{2,}:/.test(location))
+        )
+          return null;
+        const url = location.replace(/^file:\/\//, "");
         // Statting a network path makes Windows sign in to its host with the user's credentials.
         if (!path.isAbsolute(url) || isNetworkPath(url)) return undefined;
         return (yield* fs.exists(url)) ? url : undefined;
@@ -670,7 +677,7 @@ const make = Effect.gen(function* () {
             const url = yield* readableLocalRemote(repositoryPath, [], configured).pipe(
               Effect.orElseSucceed(() => undefined),
             );
-            if (url === undefined) continue;
+            if (url == null) continue;
             const real = yield* fs.realPath(url).pipe(Effect.orElseSucceed(() => url));
             published.push(
               ...(removedWithWorktree(real)
@@ -717,10 +724,10 @@ const make = Effect.gen(function* () {
         for (const line of remotes.stdout.split("\n")) {
           const space = line.indexOf(" ");
           if (space < 0) continue;
-          const name = line.slice(0, space);
+          const name = line.slice("remote.".length, space - ".url".length);
           const configured = line.slice(space + 1).trim();
           if (configured === "") continue;
-          if ((yield* readableLocalRemote(target, gitDir, configured)) !== undefined) continue;
+          if ((yield* readableLocalRemote(target, gitDir, configured)) !== null) continue;
           const tracking = yield* trackingRefs(gitDir, name);
           if (tracking === undefined) unknown = true;
           else published.push(...tracking);
@@ -778,6 +785,7 @@ const make = Effect.gen(function* () {
         "--porcelain=v1",
         "-z",
         "--untracked-files=all",
+        "--ignored=matching",
         "--ignore-submodules=none",
       ]);
       if (status.exitCode !== 0 || status.stdoutTruncated || status.stdout.length > 0) return false;
@@ -1089,7 +1097,9 @@ const make = Effect.gen(function* () {
         (yield* unreachable);
       if (reason !== null) return reason;
       const submodules = yield* submoduleRemoval(worktreePath, strict, gitlinks);
-      return submodules.reason ?? (submodules.force ? "has submodules" : null);
+      if (submodules.reason !== null || submodules.force)
+        return submodules.reason ?? "has submodules";
+      return (yield* measureWorktreeBounded(worktreePath, true)).reason;
     });
     const first = yield* check;
     if (first !== null) return first;
@@ -2030,6 +2040,17 @@ const make = Effect.gen(function* () {
       canonical(thread.worktreePath!),
     );
     const groups = Map.groupBy(liveThreads, (_thread, index) => liveKeys[index]!);
+    // Count descendants once instead of comparing every checkout to every live thread.
+    const liveBelow = new Map<string, number>();
+    for (const [key, threads] of groups) {
+      let current = key;
+      while (true) {
+        const parent = path.dirname(current);
+        if (parent === current) break;
+        liveBelow.set(parent, (liveBelow.get(parent) ?? 0) + threads.length);
+        current = parent;
+      }
+    }
     const deletedKeys = yield* Effect.forEach(deletedThreads, (thread) =>
       canonical(thread.worktreePath!),
     );
@@ -2116,7 +2137,10 @@ const make = Effect.gen(function* () {
           ).pipe(Effect.map((nested) => nested.length));
         if (!exists) return;
         if (deleted && !settings.worktreeOnDelete) return keep("no rules apply");
-        const elsewhere = yield* threadsElsewhereInFolder(liveKeys);
+        const elsewhere =
+          taskFolder === null && pathKey(worktreePath) === worktreeKey
+            ? (liveBelow.get(worktreeKey) ?? 0)
+            : yield* threadsElsewhereInFolder(liveKeys);
         if (elsewhere > 0 || (members.length > 1 && worktreeOwner(members) === undefined))
           return keep(`shared by ${members.length + elsewhere} threads`);
         if (project === undefined) return keep("project is unavailable");

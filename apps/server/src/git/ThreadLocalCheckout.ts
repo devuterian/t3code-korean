@@ -604,12 +604,13 @@ const performMove = Effect.fn("ThreadLocalCheckout.performMove")(function* (
       Effect.orElseSucceed(() => false),
     );
   });
+  const snapshotCreatedParents = new Set<string>();
   const dropEmptyParents = Effect.fn("ThreadLocalCheckout.dropEmptyParents")(function* (
     relative: string,
   ) {
     let parent = path.dirname(path.join(localPath, relative));
     while (parent !== localPath && parent.startsWith(`${localPath}${path.sep}`)) {
-      if (!(yield* clearEmptyFolder(parent))) break;
+      if (!snapshotCreatedParents.has(parent) || !(yield* clearEmptyFolder(parent))) break;
       parent = path.dirname(parent);
     }
   });
@@ -1324,9 +1325,21 @@ const performMove = Effect.fn("ThreadLocalCheckout.performMove")(function* (
     yield* step(
       "Restoring the changes in the local checkout",
       Effect.gen(function* () {
+        const paths = yield* snapshotPaths(snapshot);
+        // Git creates missing parents on apply, but the snapshot cannot tell us which folders already existed.
+        for (const relative of paths) {
+          let parent = path.dirname(path.join(localPath, relative));
+          while (
+            parent.startsWith(`${localPath}${path.sep}`) &&
+            !snapshotCreatedParents.has(parent)
+          ) {
+            if (yield* occupied(parent)) break;
+            snapshotCreatedParents.add(parent);
+            parent = path.dirname(parent);
+          }
+        }
         yield* run("applySnapshot", localPath, ["stash", "apply", "--index", snapshot]);
         // Check each carried path holds what the worktree had, rather than trusting the exit code.
-        const paths = yield* snapshotPaths(snapshot);
         const [index, working, wantIndex, wantWorking] = [
           yield* indexEntries(localPath, paths),
           yield* workingEntries(localPath, paths),

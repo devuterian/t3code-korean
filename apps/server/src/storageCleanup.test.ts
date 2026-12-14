@@ -1013,6 +1013,8 @@ it.live.each([
   "local tag",
   "assume-unchanged edit",
   "executable bit",
+  "ignored user file",
+  "network clone",
   "dirty inner clone",
   "stored submodule",
   "uppercase marker",
@@ -1058,6 +1060,18 @@ it.live.each([
         const pinned = `${checkouts}/pinned`;
         yield* command(repo, ["clone", "--shared", "--no-checkout", mirror, pinned]);
         yield* command(pinned, ["checkout", "--quiet", "--detach", "1.0.0"]);
+      }
+      if (kind === "ignored user file") {
+        yield* fs.writeFileString(`${checkout}/.git/info/exclude`, ".env\n");
+        yield* fs.writeFileString(`${checkout}/.env`, "local setting\n");
+      }
+      if (kind === "network clone") {
+        yield* command(checkout, [
+          "remote",
+          "set-url",
+          "origin",
+          "https://example.invalid/repo.git",
+        ]);
       }
       if (kind === "local mirror branch") {
         yield* command(repo, ["clone", "--mirror", "--no-hardlinks", repo, mirror]);
@@ -1147,7 +1161,7 @@ it.live.each([
       }
       expect((yield* command(worktree, ["status", "--porcelain"])).stdout).toBe("");
       const report = yield* service.runNow;
-      const removable = kind === "clean" || kind === "swiftpm mirror";
+      const removable = kind === "clean" || kind === "swiftpm mirror" || kind === "network clone";
       expect(report.entries.find((entry) => entry.path === worktree)).toMatchObject(
         removable
           ? { outcome: "removed" }
@@ -2598,7 +2612,9 @@ describe("orphan worktree reports", () => {
         const [clean, detached, ignored, recent] = ["clean", "detached", "ignored", "recent"].map(
           (name) => `${root}/${name}`,
         ) as [string, string, string, string];
+        const nested = `${root}/nested`;
         for (const [worktree, branch] of [
+          [nested, "nested"],
           [clean, "clean"],
           [ignored, "ignored"],
           [recent, "recent"],
@@ -2628,7 +2644,11 @@ describe("orphan worktree reports", () => {
           ])
             yield* fixture.fs.utimes(target, 1, 1).pipe(Effect.ignore);
         });
-        for (const worktree of [clean, detached, ignored]) yield* age(worktree);
+        const localRepo = `${nested}/node_modules/local-repo`;
+        yield* fixture.fs.makeDirectory(localRepo, { recursive: true });
+        yield* fixture.command(localRepo, ["init", "-q"]);
+        yield* fixture.fs.writeFileString(`${localRepo}/notes`, "local work");
+        for (const worktree of [clean, detached, ignored, nested]) yield* age(worktree);
         // Old folder, fresh Git activity: someone used it inside the age limit.
         yield* fixture.fs.utimes(recent, 1, 1);
 
@@ -2646,6 +2666,7 @@ describe("orphan worktree reports", () => {
         expect(yield* fixture.fs.readFileString(`${detached}/tracked.txt`)).toBe("detached work\n");
         expect(yield* fixture.fs.readFileString(`${ignored}/.env`)).toBe("TOKEN=secret\n");
         expect(yield* fixture.fs.exists(recent)).toBe(true);
+        expect(yield* fixture.fs.readFileString(`${localRepo}/notes`)).toBe("local work");
         // The branch, and so its commits, outlive the checkout.
         expect(
           (yield* fixture.command(fixture.repo, ["branch", "--list", "clean"])).stdout.trim(),

@@ -782,7 +782,9 @@ export const layerWithOptions = (
           override ?? (canResume ? DEFAULT_IDLE_TIMEOUT_MS : NO_RESUME_IDLE_TIMEOUT_MS),
         );
         const startedAt =
-          override === undefined && canResume ? yield* Clock.currentTimeMillis : undefined;
+          Option.isNone(serverSettings) && override === undefined && canResume
+            ? yield* Clock.currentTimeMillis
+            : undefined;
         do {
           yield* waitForIdleTimeout(timeout);
           while (true) {
