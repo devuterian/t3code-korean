@@ -821,6 +821,40 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("allows Chromium locales and Node cache entries but still rejects loose files", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+        const validate = validateWindowsPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+          appExecutableName: fixture.appExecutableName,
+          targetArch: "x64",
+          appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+        });
+        const locales = path.join(fixture.packagedAppDir, "locales");
+        const cache = path.join(fixture.packagedAppDir, "resources", "server-compile-cache");
+        yield* fs.makeDirectory(locales);
+        yield* fs.makeDirectory(cache);
+        yield* fs.writeFileString(path.join(locales, "ko.pak"), "");
+        yield* fs.writeFileString(path.join(cache, "manifest.json"), "{}");
+        for (let i = 0; i < WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT; i++) {
+          yield* fs.writeFileString(path.join(cache, i.toString(16).padStart(8, "0")), "");
+        }
+        const { fileCount } = yield* validate;
+        assert.isAbove(fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
+        for (let i = 0; i < WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT; i++) {
+          yield* fs.writeFileString(path.join(cache, "chunk-" + i + ".js"), "");
+        }
+        const error = yield* validate.pipe(Effect.flip);
+        assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+        assert.equal(error.reason, "file-limit-exceeded");
+        assert.equal(error.fileLimit, 2 * WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT + 2);
+      }),
+    ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
   it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
     Effect.scoped(
       Effect.gen(function* () {

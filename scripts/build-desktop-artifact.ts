@@ -1121,10 +1121,7 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Korean fork: the ia32 ffi-rs addon, a host-dependent compile cache and every Chromium
-// locale pak push the count past upstream's limit (163 files on a runner in v0.1.15).
-// Still catches loose dependency trees, which run to hundreds of files.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 180;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -3537,7 +3534,10 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const pendingDirectories = [root];
-  let count = 0;
+  const locales = path.join(root, "locales");
+  const cache = path.join(root, "resources", "server-compile-cache");
+  let fileCount = 0;
+  let generatedCount = 0;
 
   while (pendingDirectories.length > 0) {
     const directory = pendingDirectories.pop();
@@ -3549,12 +3549,19 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       if (stat.type === "Directory") {
         pendingDirectories.push(entryPath);
       } else if (stat.type === "File") {
-        count += 1;
+        fileCount += 1;
+        // Chromium locales and Node's per-module cache vary independently of loose dependencies.
+        if (
+          (directory === locales && /^[a-zA-Z0-9-]+\.pak$/.test(entry)) ||
+          (directory === cache && (entry === "manifest.json" || /^[0-9a-f]{8}$/.test(entry)))
+        ) {
+          generatedCount += 1;
+        }
       }
     }
   }
 
-  return count;
+  return { fileCount, generatedCount };
 });
 
 export const verifyWindowsPrimaryFffNativeLoad = Effect.fn(
@@ -3677,7 +3684,6 @@ export const validateWindowsPackagedPayload = Effect.fn(
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const fileLimit = input.fileLimit ?? WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT;
   const isFile = (filePath: string) =>
     fs.stat(filePath).pipe(
       Effect.map((stat) => stat.type === "File"),
@@ -3864,7 +3870,8 @@ export const validateWindowsPackagedPayload = Effect.fn(
     }
   }
 
-  const fileCount = yield* countPayloadFiles(packagedAppDir);
+  const { fileCount, generatedCount } = yield* countPayloadFiles(packagedAppDir);
+  const fileLimit = input.fileLimit ?? WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT + generatedCount;
   if (fileCount > fileLimit) {
     return yield* new WindowsPackagedPayloadValidationError({
       reason: "file-limit-exceeded",
