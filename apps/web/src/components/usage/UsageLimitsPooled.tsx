@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { selectEnvironmentsForUsageLimits } from "@t3tools/client-runtime/state/usage";
 import {
   CHATGPT_USAGE_URL,
   collectHttpQuotaSources,
@@ -59,12 +60,13 @@ export function UsageLimitsSection({
   readonly accessPrompts: readonly UsageAccessPrompt[];
 }) {
   const now = Math.max(refreshedAt, Date.parse(`${useNowMinute()}:00Z`));
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const environments = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const presentations = selectEnvironmentsForUsageLimits(environments);
   const showUsed = useClientSettings((settings) => settings.usageLimitsShowUsed);
   const gt = useGT();
   const m = useMessages();
 
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
+  const pools = collectLimitPools(collectLimitAccounts(presentations, environments), now);
   const quotaSources = collectHttpQuotaSources(presentations);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const hasBalances =
@@ -72,7 +74,9 @@ export function UsageLimitsSection({
     quotaSources.some((source) =>
       source.quotaAccounts?.some((account) => account.windows.length > 0),
     );
-  const prompts = hasBalances ? [] : accessPrompts;
+  const prompts = hasBalances
+    ? []
+    : accessPrompts.filter((prompt) => presentations.has(prompt.environmentId));
   const notices = collectLimitNotices(presentations, m, false, prompts);
   return (
     <div className="flex min-w-0 flex-col gap-6">

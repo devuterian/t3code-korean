@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { selectEnvironmentsForUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -38,14 +39,16 @@ const WIDGET_PUBLISH_DEBOUNCE_MS = 300;
 const snapshotAtoms = new Map<string, ReturnType<typeof makeSnapshotAtom>>();
 
 function makeSnapshotAtom(resolve: MessageResolver) {
-  return Atom.make((get) =>
-    buildSubscriptionUsageSnapshot(
-      get(environmentPresentations.presentationsWithProvidersAtom),
+  return Atom.make((get) => {
+    const presentations = get(environmentPresentations.presentationsWithProvidersAtom);
+    return buildSubscriptionUsageSnapshot(
+      selectEnvironmentsForUsageLimits(presentations),
       "t3nitro://settings/usage?tab=limits",
       Platform.OS === "android" ? Infinity : 6,
       resolve,
-    ),
-  ).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));
+      presentations,
+    );
+  }).pipe(Atom.withEquality((a, b) => JSON.stringify(a) === JSON.stringify(b)));
 }
 
 function snapshotAtom(locale: string, resolve: MessageResolver) {

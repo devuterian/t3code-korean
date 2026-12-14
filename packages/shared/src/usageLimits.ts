@@ -320,6 +320,7 @@ export interface LimitReading {
 }
 
 export interface LimitAccount {
+  readonly identity: string;
   readonly key: string;
   readonly driver: ServerProvider["driver"];
   /** The app-wide instance name; null only for an external usage source without an email or id. */
@@ -379,13 +380,18 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
   }));
 }
 
-export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
+/** `identityContext` names accounts; pass a wider set so identities stay put when hosts drop out. */
+export function collectLimitAccounts(
+  presentations: LimitPresentations,
+  identityContext: LimitPresentations = presentations,
+): readonly LimitAccount[] {
   const accounts = new Map<string, LimitAccount>();
   const readings = new Map<string, Map<EnvironmentId, LimitReading>>();
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
   const planSources = new Map<string, LimitAccount>();
-  const merge = (key: string, next: LimitAccount, environmentId: EnvironmentId) => {
+  const merge = (next: LimitAccount, environmentId: EnvironmentId) => {
+    const key = next.identity;
     if (presentations.size > 1) {
       const machines = readings.get(key) ?? new Map<EnvironmentId, LimitReading>();
       const last = machines.get(environmentId);
@@ -486,7 +492,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       },
     });
   };
-  const resolveKey = limitAccountKeyResolver(presentations);
+  const resolveKey = limitAccountKeyResolver(identityContext);
   for (const [environmentId, presentation] of presentations) {
     const label = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
@@ -503,8 +509,8 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
           provider.usageLimits.checkedAt,
         ]);
       merge(
-        keys.row,
         {
+          identity: keys.row,
           key: keys.instance,
           driver: provider.driver,
           displayName: instanceName,
@@ -541,8 +547,8 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
         const key = `${hub}:${account.id}${account.workspaceId ? `:${account.workspaceId}` : ""}`;
         const identity = hubRowKey(resolveKey, environmentId, source, account);
         merge(
-          identity,
           {
+            identity,
             key,
             driver: account.driver,
             displayName: account.email ? null : hubAccountName(account),

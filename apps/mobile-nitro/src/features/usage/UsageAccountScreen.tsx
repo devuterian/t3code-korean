@@ -1,7 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
+import {
+  resetCreditFailureText,
+  limitAccountRouteKey,
+  collectUsageLimitAccounts,
+} from "@t3tools/client-runtime/state/usage";
 import {
   AuthProvidersManageScope,
   EnvironmentId,
@@ -10,7 +14,6 @@ import {
   type ServerProviderResetCredits,
 } from "@t3tools/contracts";
 import {
-  collectLimitAccounts,
   collectLimitPools,
   paceRemainingPercent,
   remainingPercent,
@@ -37,7 +40,7 @@ import {
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { selectPresentations, useNowMinuteMs } from "./UsageLimits.tsx";
+import { useNowMinuteMs } from "./UsageLimits.tsx";
 
 const OUTCOME_TEXT: Record<ProviderConsumeResetCreditOutcome, string> = {
   reset: msg("Reset applied. Your windows have cleared."),
@@ -179,18 +182,17 @@ export function UsageAccountScreen() {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
   const now = useNowMinuteMs();
   const [revealed, setRevealed] = useState(false);
-  const selected = selectPresentations(
+  const accounts = collectUsageLimitAccounts(
     presentations,
     environmentIds === null ? null : new Set(environmentIds.map((id) => EnvironmentId.make(id))),
   );
-  const accounts = collectLimitAccounts(selected);
-  const account = accounts.find((candidate) => candidate.key === accountKey);
+  const account = accounts.find((candidate) => limitAccountRouteKey(candidate) === accountKey);
   const pool = collectLimitPools(accounts, now)
     .find((candidate) => candidate.driver === account?.driver)
     ?.windows.find((candidate) => candidate.id === windowId && candidate.kind === windowKind);
-  const window = pool?.members.find((member) => member.account.key === accountKey)?.window;
+  const window = pool?.members.find((member) => member.account === account)?.window;
   const evenPace = window ? paceRemainingPercent(window, now) : null;
-  const reset = pool?.resets.find((candidate) => candidate.member.account.key === accountKey);
+  const reset = pool?.resets.find((candidate) => candidate.member.account === account);
 
   return (
     <ScrollPage

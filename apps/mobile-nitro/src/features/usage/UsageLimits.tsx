@@ -1,11 +1,15 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
+import {
+  collectUsageLimitAccounts,
+  limitAccountRouteKey,
+  selectEnvironmentsForUsageLimits,
+} from "@t3tools/client-runtime/state/usage";
 import { minuteTick } from "@t3tools/client-runtime/clock";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentId } from "@t3tools/contracts";
 import {
   collectHttpQuotaSources,
-  collectLimitAccounts,
   collectLimitPools,
   displayLimitWindows,
   paceRemainingPercent,
@@ -90,9 +94,8 @@ export function useRefreshLimits(
     .map(([environmentId]) => environmentId);
   const connectedKey = environmentIdsKey(connectedIds);
   useAtomMount(active && connectedKey !== "" ? limitsAutoRefreshSetAtom(connectedKey) : IDLE_ATOM);
-  const failedIds = new Set(
-    useAtomValue(limitsRefreshFailuresAtom(environmentIdsKey(selected.map(([id]) => id)))),
-  );
+  const displayedKey = connectedKey || environmentIdsKey(selected.map(([id]) => id));
+  const failedIds = new Set(useAtomValue(limitsRefreshFailuresAtom(displayedKey)));
   const failedLabels = selected
     .filter(([environmentId]) => failedIds.has(environmentId))
     .map(([, presentation]) => presentation.entry.target.label);
@@ -191,7 +194,7 @@ function PoolWindowRow(props: {
     : null;
   const openAccount = (account: LimitAccount) =>
     navigation.push("UsageAccount", {
-      accountKey: account.key,
+      accountKey: limitAccountRouteKey(account),
       windowId: pool.id,
       windowKind: pool.kind,
       environmentIds: props.environmentIds,
@@ -395,8 +398,11 @@ export function UsageLimitsSection(props: {
   const colors = useProviderColors();
   const m = useMessages();
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
-  const selected = selectPresentations(presentations, selectedEnvironmentIds);
-  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const selected = selectEnvironmentsForUsageLimits(presentations, selectedEnvironmentIds);
+  const pools = collectLimitPools(
+    collectUsageLimitAccounts(presentations, selectedEnvironmentIds),
+    now,
+  );
   const quotaSources = collectHttpQuotaSources(selected);
   const notices = collectLimitNotices(selected, m);
   const externalLinks = collectExternalUsageLinks(selected, m);

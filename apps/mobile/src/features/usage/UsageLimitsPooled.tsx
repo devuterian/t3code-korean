@@ -1,5 +1,10 @@
 import { useAtomCommand } from "../../state/use-atom-command";
 import { saveMobilePreferences, usageLimitsShowUsedAtom } from "../../state/preferences";
+import {
+  collectUsageLimitAccounts,
+  limitAccountRouteKey,
+  selectEnvironmentsForUsageLimits,
+} from "@t3tools/client-runtime/state/usage";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { EnvironmentId } from "@t3tools/contracts";
@@ -7,7 +12,6 @@ import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   collectHttpQuotaSources,
-  collectLimitAccounts,
   collectLimitPools,
   remainingPercent,
   usageLimitDisplayPercent,
@@ -319,7 +323,7 @@ function ProviderLedger({
             accessibilityHint={gt`Show account details`}
             onPress={() =>
               navigation.navigate("SettingsUsageAccount", {
-                accountKey: account.key,
+                accountKey: limitAccountRouteKey(account),
                 environmentIds,
               })
             }
@@ -421,11 +425,11 @@ export function UsageLimitsSection({
     environmentPresentations.presentationsWithProvidersAtom,
     use(NativeWorkspaceTabActivityContext)?.active ?? true,
   );
-  const selected =
-    selectedEnvironmentIds === null
-      ? presentations
-      : new Map([...presentations].filter(([id]) => selectedEnvironmentIds.has(id)));
-  const pools = collectLimitPools(collectLimitAccounts(selected), now);
+  const selected = selectEnvironmentsForUsageLimits(presentations, selectedEnvironmentIds);
+  const pools = collectLimitPools(
+    collectUsageLimitAccounts(presentations, selectedEnvironmentIds),
+    now,
+  );
   const quotaSources = collectHttpQuotaSources(selected);
   const m = useMessages();
   const notices = collectLimitNotices(selected, m, reveal);
@@ -604,19 +608,15 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
   const now = useNowMinuteMs();
   const selectedIds =
     environmentIds === null ? null : new Set(environmentIds.map((id) => EnvironmentId.make(id)));
-  const selected =
-    selectedIds === null
-      ? presentations
-      : new Map([...presentations].filter(([id]) => selectedIds.has(id)));
-  const accounts = collectLimitAccounts(selected);
-  const account = accounts.find((candidate) => candidate.key === accountKey);
+  const accounts = collectUsageLimitAccounts(presentations, selectedIds);
+  const account = accounts.find((candidate) => limitAccountRouteKey(candidate) === accountKey);
   const m = useMessages();
   const colors = useProviderColors();
   const pool = collectLimitPools(accounts, now).find(
     (candidate) => candidate.driver === account?.driver,
   );
   const ledger = pool && ledgerDisplay(pool, now, false, m);
-  const row = ledger?.rows.find((item) => item.account.key === accountKey);
+  const row = ledger?.rows.find((item) => item.account === account);
   const [revealed, setRevealed] = useState(false);
   const gt = useGT();
   return (
@@ -636,7 +636,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               <View className="flex-row items-center gap-2">
                 <ProviderIcon provider={account.driver} size={24} />
                 <Text className="flex-1 text-xl font-t3-bold text-foreground">
-                  {ledger.names.get(accountKey) ??
+                  {ledger.names.get(account.key) ??
                     providerClients.get(account.driver)?.label ??
                     account.driver}
                 </Text>
