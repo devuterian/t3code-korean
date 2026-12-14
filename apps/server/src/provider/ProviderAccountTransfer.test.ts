@@ -24,7 +24,6 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Settings from "../serverSettings.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProviderAccountTransfer from "./ProviderAccountTransfer.ts";
-import * as ProviderAuthService from "./ProviderAuthService.ts";
 
 const codex = ProviderDriverKind.make("codex");
 const antigravity = ProviderDriverKind.make("antigravity");
@@ -57,28 +56,15 @@ interface EnvironmentInput {
 const makeEnvironment = (input: EnvironmentInput = {}) =>
   Effect.gen(function* () {
     const settings = yield* Settings.ServerSettingsService;
-    const transfer = yield* ProviderAccountTransfer.ProviderAccountTransfer;
-    return { settings, transfer };
-  }).pipe(
-    Effect.provide(
-      Layer.effect(
-        ProviderAccountTransfer.ProviderAccountTransfer,
-        ProviderAccountTransfer.makeProviderAccountTransfer(input.drivers ?? builtIn),
-      ).pipe(
-        Layer.provideMerge(Settings.layerTest(input.settings)),
-        Layer.provide(
-          Layer.mock(ProviderAuthService.ProviderAuthService)({
-            readStaticCredential: () =>
-              Effect.succeed(
-                input.staticCredential === undefined
-                  ? Option.none()
-                  : Option.some(input.staticCredential),
-              ),
-          }),
+    const transfer = yield* ProviderAccountTransfer.makeProviderAccountTransfer(
+      input.drivers ?? builtIn,
+      ({ instanceId }) =>
+        Effect.succeed(
+          Option.fromUndefinedOr(instanceId === defaultCursor ? input.staticCredential : undefined),
         ),
-      ),
-    ),
-  );
+    );
+    return { settings, transfer };
+  }).pipe(Effect.provide(Settings.layerTest(input.settings)));
 
 const sourceCodex = {
   driver: codex,
@@ -544,7 +530,7 @@ describe("ProviderAccountTransfer on the real settings layer", () => {
       Effect.provide(
         Layer.effect(
           ProviderAccountTransfer.ProviderAccountTransfer,
-          ProviderAccountTransfer.makeProviderAccountTransfer(builtIn),
+          ProviderAccountTransfer.makeProviderAccountTransfer(builtIn, () => Effect.succeedNone),
         ).pipe(
           Layer.provideMerge(Settings.layer),
           Layer.provide(ManagedPolicy.layerTest()),
@@ -554,11 +540,6 @@ describe("ProviderAccountTransfer on the real settings layer", () => {
             Layer.fresh(
               ServerConfig.layerTest(process.cwd(), { prefix: "t3code-account-transfer-test-" }),
             ),
-          ),
-          Layer.provide(
-            Layer.mock(ProviderAuthService.ProviderAuthService)({
-              readStaticCredential: () => Effect.succeedNone,
-            }),
           ),
           Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
         ),

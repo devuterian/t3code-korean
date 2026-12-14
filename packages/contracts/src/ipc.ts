@@ -89,6 +89,7 @@ export type DesktopUpdateStatus =
   | "checking"
   | "up-to-date"
   | "available"
+  | "manual"
   | "downloading"
   | "downloaded"
   | "error";
@@ -104,6 +105,7 @@ export const DesktopUpdateStatusSchema = Schema.Literals([
   "checking",
   "up-to-date",
   "available",
+  "manual",
   "downloading",
   "downloaded",
   "error",
@@ -283,6 +285,7 @@ export interface DesktopRuntimeInfo {
 }
 
 export interface DesktopUpdateState {
+  /** In-app installation is enabled. Only status "disabled" rules out release checks too. */
   enabled: boolean;
   status: DesktopUpdateStatus;
   channel: DesktopUpdateChannel;
@@ -1121,7 +1124,7 @@ export type DesktopAppleSpeechResult = typeof DesktopAppleSpeechResultSchema.Typ
 
 export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
   locale: Schema.String.check(Schema.isMaxLength(64)),
-  // 16 kHz mono Float32 PCM, at most five minutes.
+  // 16 kHz mono Float32 PCM.
   pcm: Schema.Uint8Array,
 });
 
@@ -1150,6 +1153,14 @@ export const MacPermissionStatusesSchema = Schema.Struct({
 export type MacPermissionStatuses = typeof MacPermissionStatusesSchema.Type;
 
 export interface DesktopBridge {
+  isCustomFrontend?: () => boolean;
+  restoreBundledFrontend?: () => Promise<void>;
+  chooseCustomFrontend?: () => Promise<void>;
+  readonly connectConfig?: {
+    readonly clerkPublishableKey: string;
+    readonly clerkJwtTemplate: string;
+    readonly relayUrl: string;
+  } | null;
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */
@@ -1159,14 +1170,20 @@ export interface DesktopBridge {
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  onSystemResume: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;
-  onSystemResume?: (listener: () => void) => () => void;
   /**
    * Renderer `window.focus()` cannot raise an Electron window, and on Wayland
    * only the main process can spend a notification click's activation token.
    */
   revealWindow: () => Promise<void>;
+  /**
+   * A thread pop-out is an empty window this page draws into. The main process refuses
+   * `window.open`, so this lets the next `window.open("about:blank", name)` through.
+   */
+  allowThreadPopout: (name: string) => Promise<void>;
+  revealThreadPopout: (name: string) => Promise<void>;
   /**
    * The OS locale as a BCP-47 tag, which the renderer cannot read for itself:
    * `navigator.language` and the default `Intl` locale snap to the closest
@@ -1251,6 +1268,8 @@ export interface DesktopBridge {
   openExternal: (url: string) => Promise<boolean>;
   /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
   readMedia: (url: string) => Promise<DesktopMediaRead | null>;
+  /** Writes a PNG from the main process; the renderer's clipboard rejects writes while the window is unfocused. */
+  writeClipboardPng: (png: Uint8Array) => Promise<void>;
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
   checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
   /** Fork-only, macOS: permission statuses for the permissions onboarding; null elsewhere. */
@@ -1258,12 +1277,20 @@ export interface DesktopBridge {
   /** Fork-only, macOS: prompt for one permission, or open its System Settings pane. */
   requestMacPermission?: (permission: MacPermissionId) => Promise<void>;
   probeRemoteEditors: () => Promise<readonly EditorId[]>;
-  pasteAsText: () => Promise<void>;
+  /**
+   * Pastes the clipboard in the focused page of the main window, or of the thread pop-out
+   * `threadPopoutName`. Does nothing when another window has the keyboard by then.
+   */
+  pasteAsText: (threadPopoutName?: string) => Promise<void>;
   onMenuAction: (listener: (action: string) => void) => () => void;
   onSnapShotEvent: (listener: (event: DesktopSnapShotEvent) => void) => () => void;
   onQuitShortcut: (listener: (event: QuitShortcutHintEvent) => void) => () => void;
   getWindowFullscreenState: () => boolean;
-  onWindowFullscreenStateChange: (listener: (fullscreen: boolean) => void) => () => void;
+  /** Hears the main window, or only the thread pop-out `threadPopoutName`. */
+  onWindowFullscreenStateChange: (
+    listener: (fullscreen: boolean) => void,
+    threadPopoutName?: string,
+  ) => () => void;
   getWindowZoomFactor: () => number;
   getUpdateState: () => Promise<DesktopUpdateState>;
   /** `minimumVersion` is a track switch's checked release; nothing older is offered after. */

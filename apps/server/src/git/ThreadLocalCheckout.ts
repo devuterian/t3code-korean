@@ -148,35 +148,32 @@ const release = (threadId: string, checkout: string) =>
 const loadTarget = Effect.fn("ThreadLocalCheckout.loadTarget")(function* (threadId: ThreadId) {
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const projects = yield* ProjectService.ProjectService;
-  const input = { threadId };
-  return yield* Effect.gen(function* () {
-    const projection = yield* threadManagement.getThreadRecords(input.threadId, []).pipe(
-      Effect.mapError(
-        (error) =>
-          new ThreadMoveToLocalCheckoutError(
-            error._tag === "OrchestratorProjectionError"
-              ? { code: "thread_not_found", message: `Thread '${input.threadId}' was not found.` }
-              : {
-                  code: "operation_failed",
-                  message: `Unable to read thread ${input.threadId}: ${errorMessage(error)}`,
-                },
-          ),
-      ),
+  const projection = yield* threadManagement.getThreadRecords(threadId, []).pipe(
+    Effect.mapError(
+      (error) =>
+        new ThreadMoveToLocalCheckoutError(
+          error._tag === "OrchestratorProjectionError"
+            ? { code: "thread_not_found", message: `Thread '${threadId}' was not found.` }
+            : {
+                code: "operation_failed",
+                message: `Unable to read thread ${threadId}: ${errorMessage(error)}`,
+              },
+        ),
+    ),
+  );
+  if (projection.thread.deletedAt !== null) {
+    return yield* fail("thread_not_found", `Thread '${threadId}' was not found.`);
+  }
+  const found = yield* projects
+    .getById(projection.thread.projectId)
+    .pipe(operationFailed(`Unable to read project ${projection.thread.projectId}`));
+  if (Option.isNone(found)) {
+    return yield* fail(
+      "project_not_found",
+      `Project '${projection.thread.projectId}' was not found for thread '${threadId}'.`,
     );
-    if (projection.thread.deletedAt !== null) {
-      return yield* fail("thread_not_found", `Thread '${input.threadId}' was not found.`);
-    }
-    const found = yield* projects
-      .getById(projection.thread.projectId)
-      .pipe(operationFailed(`Unable to read project ${projection.thread.projectId}`));
-    if (Option.isNone(found)) {
-      return yield* fail(
-        "project_not_found",
-        `Project '${projection.thread.projectId}' was not found for thread '${input.threadId}'.`,
-      );
-    }
-    return { project: found.value, thread: projection.thread };
-  });
+  }
+  return { project: found.value, thread: projection.thread };
 });
 
 export const moveThreadToLocalCheckout = Effect.fn("ThreadLocalCheckout.move")(function* (
@@ -829,6 +826,7 @@ const performMove = Effect.fn("ThreadLocalCheckout.performMove")(function* (
     operationFailed("Unable to read the local checkout's branch"),
   );
   const previousLocalHead = yield* currentHead(localPath).pipe(
+    Effect.tapError((cause) => Effect.logDebug("Unable to read the local checkout HEAD", cause)),
     Effect.mapError(
       () =>
         new ThreadMoveToLocalCheckoutError({

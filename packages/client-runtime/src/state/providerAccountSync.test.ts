@@ -10,7 +10,6 @@ import {
   type ProviderAccountImportResult,
   WS_METHODS,
 } from "@t3tools/contracts";
-import { vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
@@ -32,13 +31,7 @@ import {
   supportsProviderAccountSync,
   syncedAccountState,
 } from "./providerAccountSync.ts";
-
-vi.mock("./session.ts", () => ({
-  createEnvironmentSessionAtoms: () => ({ sessionStateAtom: sessions }),
-}));
-const sessions = Atom.family((_id: EnvironmentId) =>
-  Atom.make<AsyncResult.AsyncResult<AuthSessionState>>(AsyncResult.initial()),
-);
+import { createEnvironmentSessionAtoms } from "./session.ts";
 
 const laptop = EnvironmentId.make("laptop");
 const studio = EnvironmentId.make("studio");
@@ -68,6 +61,7 @@ const exportOf = (instanceId: ProviderInstanceId): ProviderAccountExport => ({
 });
 
 interface FakeEnvironment {
+  readonly allowed?: boolean;
   readonly connected?: boolean;
   readonly capability?: boolean;
   readonly exportAccount?: (
@@ -151,11 +145,17 @@ const makeHarness = Effect.fn("makeProviderAccountSyncHarness")(function* (
       },
     } as EnvironmentRegistry.EnvironmentRegistry["Service"]),
   );
-  const registry = AtomRegistry.make();
+  const { sessionStateAtom } = createEnvironmentSessionAtoms(runtime);
+  const registry = AtomRegistry.make({
+    initialValues: Array.from(supervisors.keys(), (environmentId) =>
+      Atom.initialValue(
+        sessionStateAtom(environmentId),
+        AsyncResult.success(grant(environments[environmentId]?.allowed ?? true)),
+        { skipInitialRun: true },
+      ),
+    ),
+  });
   yield* Effect.addFinalizer(() => Effect.sync(() => registry.dispose()));
-  for (const environmentId of supervisors.keys()) {
-    registry.set(sessions(environmentId), AsyncResult.success(grant(true)));
-  }
   const command = createProviderAccountSyncCommand(runtime);
   const sync = (request: ProviderAccountSyncRequest) =>
     command.run(registry, request).pipe(
@@ -393,19 +393,20 @@ describe("providerAccountSync command", () => {
   it.effect("reports a missing grant as skipped on the end that lacks it", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const h = yield* makeHarness({ [laptop]: {}, [studio]: {}, [server]: {} });
-        h.registry.set(sessions(studio), AsyncResult.success(grant(false)));
+        const h = yield* makeHarness({ [laptop]: {}, [studio]: { allowed: false }, [server]: {} });
         expect(yield* h.sync(request([workCodex], [studio, server]))).toEqual([
           `${workCodex}->${studio} skipped destination permission-required`,
           `${workCodex}->${server} synced created`,
         ]);
         expect(h.calls).not.toContain(`import:${studio}:${workCodex}`);
 
-        h.registry.set(sessions(laptop), AsyncResult.success(grant(false)));
-        expect(yield* h.sync(request([workCodex], [server]))).toEqual([
+        expect(h.calls.filter((call) => call.startsWith("export:"))).toHaveLength(1);
+
+        const denied = yield* makeHarness({ [laptop]: { allowed: false }, [server]: {} });
+        expect(yield* denied.sync(request([workCodex], [server]))).toEqual([
           `${workCodex}->${server} skipped source permission-required`,
         ]);
-        expect(h.calls.filter((call) => call.startsWith("export:"))).toHaveLength(1);
+        expect(denied.calls).toEqual([]);
       }),
     ),
   );

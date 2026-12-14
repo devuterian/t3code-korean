@@ -56,9 +56,9 @@ export class ProviderAccountTransfer extends Context.Service<
 
 export const makeProviderAccountTransfer = Effect.fn("ProviderAccountTransfer.make")(function* (
   drivers: ReadonlyArray<ProviderDriverDefinition>,
+  readStaticCredential: ProviderAuthService.ProviderAuthService["Service"]["readStaticCredential"],
 ) {
   const settings = yield* Settings.ServerSettingsService;
-  const providerAuth = yield* ProviderAuthService.ProviderAuthService;
   const driversByKind = new Map(drivers.map((driver) => [driver.driverKind, driver]));
 
   const defaultInstanceDrivers = new Map(
@@ -89,7 +89,7 @@ export const makeProviderAccountTransfer = Effect.fn("ProviderAccountTransfer.ma
         reason: "instance-not-found",
       });
     const policy = yield* requirePolicy(instanceId, driver);
-    const credential = yield* providerAuth.readStaticCredential({ instanceId });
+    const credential = yield* readStaticCredential({ instanceId });
     return toPortableAccount(instanceId, stored ?? { driver }, policy, credential);
   });
 
@@ -151,7 +151,9 @@ export const makeProviderAccountTransfer = Effect.fn("ProviderAccountTransfer.ma
 
 export const layer = Layer.effect(
   ProviderAccountTransfer,
-  makeProviderAccountTransfer(BUILT_IN_DRIVERS),
+  Effect.flatMap(ProviderAuthService.ProviderAuthService, (auth) =>
+    makeProviderAccountTransfer(BUILT_IN_DRIVERS, auth.readStaticCredential),
+  ),
 );
 
 /**

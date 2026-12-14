@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { type AuthTailnetPeer, EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -8,11 +8,9 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as RpcHttp from "../rpc/http.ts";
 import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
 import { BearerConnectionTarget, PrimaryConnectionTarget } from "./model.ts";
-import * as ConnectionOnboarding from "./onboarding.ts";
 import type { PairingConnectionInput } from "./onboarding.ts";
-import * as EnvironmentRegistry from "./registry.ts";
 import { makeTailnetDismissals, TailnetDismissals } from "./tailnetDismissals.ts";
-import { connectTailnetPeers, makeTailnetDiscoveryGate } from "./tailnet.ts";
+import { forEachTailnetPairing, makeTailnetDiscoveryGate } from "./tailnet.ts";
 import { withTailnetCredential } from "./tailnetCredential.ts";
 
 const envId = (value: string) => EnvironmentId.make(value);
@@ -65,13 +63,27 @@ function layerTailnetHttp(requests: string[], refuse: ReadonlyArray<string> = []
         expiresAt: "2030-01-01T00:00:00.000Z",
       }),
     );
-  }) as typeof globalThis.fetch;
+  }) satisfies typeof globalThis.fetch;
   return RpcHttp.layerRemoteHttpClient(fetchFn);
 }
 
-function layerPeers(
+const collectPairings = Effect.fnUntraced(function* (
   saved: ReadonlyArray<ConnectionCatalogEntry>,
-  registered: PairingConnectionInput[],
+  peers: ReadonlyArray<AuthTailnetPeer>,
+) {
+  const entries = yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(
+    new Map(saved.map((entry) => [entry.target.environmentId, entry])),
+  );
+  const registered: PairingConnectionInput[] = [];
+  yield* forEachTailnetPairing(peers, entries, (input) =>
+    Effect.sync(() => {
+      registered.push(input);
+    }),
+  );
+  return registered;
+});
+
+function layerPeers(
   requests: string[],
   refuse?: ReadonlyArray<string>,
   dismissed: ReadonlyArray<string> = [],
@@ -85,31 +97,19 @@ function layerPeers(
         write: () => Effect.void,
       }),
     ),
-    Layer.effect(
-      EnvironmentRegistry.EnvironmentRegistry,
-      Effect.gen(function* () {
-        const entries = yield* SubscriptionRef.make(
-          new Map(saved.map((entry) => [entry.target.environmentId, entry])),
-        );
-        return EnvironmentRegistry.EnvironmentRegistry.of({ entries } as never);
-      }),
-    ),
-    Layer.mock(ConnectionOnboarding.ConnectionOnboarding)({
-      registerPairing: (input) =>
-        Effect.sync(() => {
-          registered.push(input);
-          return envId(input.expectedEnvironmentId ?? "new");
-        }),
-    }),
   );
 }
 
 describe("tailnet peer discovery", () => {
   it.effect("pairs only with peers that are not already reachable at that address", () => {
-    const registered: PairingConnectionInput[] = [];
     const requests: string[] = [];
+    const saved = [
+      savedEntry("same", "http://same.tail:3773/"),
+      savedEntry("moved", "https://moved.example.test/"),
+      savedEntry("off", "https://off.example.test/", { enabled: false }),
+    ];
     return Effect.gen(function* () {
-      yield* connectTailnetPeers([
+      const registered = yield* collectPairings(saved, [
         // Saved at this exact address: nothing to do.
         { httpBaseUrl: "http://same.tail:3773", environmentId: "same", label: "Same" },
         // Saved under another address (T3 Connect): added as a route to that environment.
@@ -132,24 +132,10 @@ describe("tailnet peer discovery", () => {
       expect(requests.some((url) => url.includes("same.tail") || url.includes("off.tail"))).toBe(
         false,
       );
-    }).pipe(
-      Effect.provide(
-        layerPeers(
-          [
-            savedEntry("same", "http://same.tail:3773/"),
-            savedEntry("moved", "https://moved.example.test/"),
-            savedEntry("off", "https://off.example.test/", { enabled: false }),
-          ],
-          registered,
-          requests,
-          ["http://nope.tail"],
-        ),
-      ),
-    );
+    }).pipe(Effect.provide(layerPeers(requests, ["http://nope.tail"])));
   });
 
   it.effect("leaves out removed environments and this client's own primary environment", () => {
-    const registered: PairingConnectionInput[] = [];
     const requests: string[] = [];
     const primary: ConnectionCatalogEntry = {
       target: new PrimaryConnectionTarget({
@@ -162,16 +148,19 @@ describe("tailnet peer discovery", () => {
       enabled: true,
     };
     return Effect.gen(function* () {
-      yield* connectTailnetPeers([
-        { httpBaseUrl: "http://gone.tail:3773", environmentId: "gone", label: "Gone" },
-        { httpBaseUrl: "http://self.tail:3773", environmentId: "self", label: "Self" },
-        { httpBaseUrl: "http://fresh.tail:3773", environmentId: "fresh", label: "Fresh" },
-      ]);
+      const registered = yield* collectPairings(
+        [primary],
+        [
+          { httpBaseUrl: "http://gone.tail:3773", environmentId: "gone", label: "Gone" },
+          { httpBaseUrl: "http://self.tail:3773", environmentId: "self", label: "Self" },
+          { httpBaseUrl: "http://fresh.tail:3773", environmentId: "fresh", label: "Fresh" },
+        ],
+      );
       expect(registered.map((input) => input.host)).toEqual(["http://fresh.tail:3773"]);
       expect(requests.some((url) => url.includes("gone.tail") || url.includes("self.tail"))).toBe(
         false,
       );
-    }).pipe(Effect.provide(layerPeers([primary], registered, requests, [], ["gone"])));
+    }).pipe(Effect.provide(layerPeers(requests, [], ["gone"])));
   });
 
   it("asks an environment again only after the interval", () => {

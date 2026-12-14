@@ -15,13 +15,13 @@ import { ScopedTheme, ScopedVariables, Uniwind } from "uniwind";
 import {
   resolveAppearance,
   resolveAppearancePreferences,
+  resolveMobileFontId,
+  resolveMobileMonoFontId,
   type ResolvedAppearance,
 } from "../../../lib/appearancePreferences";
 import {
   MOBILE_FONT_FAMILIES,
   MOBILE_MONO_FONT_FAMILIES,
-  resolveMobileFontId,
-  resolveMobileMonoFontId,
   type MobileFontFamilies,
   type MobileFontId,
   type MobileMonoFontId,

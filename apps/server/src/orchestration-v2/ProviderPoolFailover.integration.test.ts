@@ -35,7 +35,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import { ProviderPoolCatalog } from "./ProviderPoolCatalog.ts";
 import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
-import { limitRecoveryCommand } from "./UsageLimitRecoveryWorker.ts";
+import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import { withProviderPools } from "../provider/providerPoolSnapshot.ts";
@@ -354,8 +354,18 @@ const awaitEvent = (
       );
   });
 
-const awaitRunStatus = (threadId: ThreadId, status: "completed" | "failed" | "running") =>
-  awaitEvent(threadId, (event) => event.type === "run.updated" && event.payload.status === status);
+const awaitRunStatus = (
+  threadId: ThreadId,
+  status: "completed" | "failed" | "running",
+  key?: string,
+) =>
+  awaitEvent(
+    threadId,
+    (event) =>
+      event.type === "run.updated" &&
+      event.payload.status === status &&
+      (key === undefined || event.payload.userMessageId === `${threadId}:${key}:message`),
+  );
 
 /** The adapter records the start, and reads its fault, before the turn reports running. */
 const awaitProviderTurnRunning = (threadId: ThreadId) =>
@@ -392,9 +402,9 @@ it.live("moves a limited Claude turn to the other account with a summary handoff
         const running = yield* awaitRunStatus(threadId, "running");
         yield* Fiber.join(running);
         yield* sendMessage(threadId, "second");
+        const secondCompleted = yield* awaitRunStatus(threadId, "completed", "second");
         yield* Deferred.succeed(hold, undefined);
         yield* Fiber.join(firstCompleted);
-        const secondCompleted = yield* awaitRunStatus(threadId, "completed");
         yield* Ref.update(state, (current) => ({ ...current, holdTurn: null }));
         yield* Fiber.join(secondCompleted);
         yield* worker.drain();
@@ -681,9 +691,9 @@ it.live("starts a queued run on its pinned account when no pool member is eligib
         yield* Ref.update(providers, (members) =>
           members.map((member) => ({ ...member, auth: { status: "unauthenticated" as const } })),
         );
+        const queuedCompleted = yield* awaitRunStatus(threadId, "completed", "queued");
         yield* Deferred.succeed(hold, undefined);
         yield* Fiber.join(firstCompleted);
-        const queuedCompleted = yield* awaitRunStatus(threadId, "completed");
         yield* Ref.update(state, (current) => ({ ...current, holdTurn: null }));
         yield* Fiber.join(queuedCompleted);
         yield* worker.drain();
@@ -952,8 +962,7 @@ it.live("fails a delegated child over before its parent hears of the limit", () 
           ProviderReplayHarness.layerWithRegistry(
             { name: "pool-failover-delegated" },
             makeRegistry({ first: "claude:home:first", second: "claude:home:second" }, state),
-            // The continuation worker dispatches the parent's completion delivery.
-            { settings, poolCatalog: makeCatalog(providers), runContinuationWorker: true },
+            { settings, poolCatalog: makeCatalog(providers) },
           ),
         ),
       );

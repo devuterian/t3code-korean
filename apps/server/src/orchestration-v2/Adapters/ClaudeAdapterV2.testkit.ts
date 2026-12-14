@@ -55,22 +55,22 @@ import {
 import type { ProviderReplayGate } from "@t3tools/provider-testing/replayGate";
 
 /** Resolves the fork's Claude runtime from a driver create input, as `ClaudeDriver` does. */
-export const createClaudeAdapterV2FromInput = Effect.fn("createClaudeAdapterV2FromInput")(
-  function* (input: ProviderAdapterDriverCreateInput<ClaudeSettings>) {
-    const { stateDir } = yield* ServerConfig.ServerConfig;
-    const runtime = yield* resolveClaudeRuntime({
-      instanceId: input.instanceId,
-      config: { ...input.config, enabled: input.enabled },
-      environment: yield* mergeClaudeProcessEnvironment(
-        input.config,
-        input.environment,
-        yield* HostProcess.Environment,
-      ),
-      stateDir,
-    });
-    return yield* ClaudeAdapterV2.createClaudeAdapterV2(input, runtime, {});
-  },
-);
+const createClaudeAdapterV2FromInput = Effect.fn("createClaudeAdapterV2FromInput")(function* (
+  input: ProviderAdapterDriverCreateInput<ClaudeSettings>,
+) {
+  const { stateDir } = yield* ServerConfig.ServerConfig;
+  const runtime = yield* resolveClaudeRuntime({
+    instanceId: input.instanceId,
+    config: { ...input.config, enabled: input.enabled },
+    environment: yield* mergeClaudeProcessEnvironment(
+      input.config,
+      input.environment,
+      yield* HostProcess.Environment,
+    ),
+    stateDir,
+  });
+  return yield* ClaudeAdapterV2.createClaudeAdapterV2(input, runtime, {});
+});
 
 export const CLAUDE_AGENT_SDK_REPLAY_PROTOCOL = "claude-agent-sdk.query" as const;
 export const claudeBackgroundWakeResultLabel = (wakeNumber: number) =>
@@ -1085,10 +1085,8 @@ function layerClaudeProviderAdapterRegistryReplay(
         layerClaudeAgentSdkReplay(transcript, options),
         IdAllocator.layer,
         ProviderInstallationGate.layer,
-        NodeServices.layer,
-        NodeCrypto.layer,
         layerServerConfig,
-      ),
+      ).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     ),
   );
 }

@@ -20,6 +20,8 @@ import {
   videoFrameCitationName,
   type ImageRegion,
 } from "@t3tools/client-runtime/image-region-citation";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Popover, PopoverPopup } from "../ui/popover";
@@ -62,7 +64,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
-import { registerThreadOverlay } from "./threadOverlayRetention";
+import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -171,8 +173,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // A saved edit replaces the draft's bytes; show them here without reopening the preview.
   const [editedImages, setEditedImages] = useState<Readonly<Record<number, EditedImage>>>({});
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const view = useOwnerWindow();
   const [returnFocus] = useState(() => {
-    const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const target = view.document.activeElement;
+    if (!(target instanceof HTMLElement)) return { target: null, focusVisible: false };
     return { target, focusVisible: target?.matches(":focus-visible") ?? false };
   });
   // The host unmounts the dialog outright, so Base UI never runs finalFocus. Without
@@ -231,7 +235,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     Boolean(accessibilityDetails) && accessibilityDetailsSrc === item?.src;
 
   const exitEdit = () => {
-    // Commit saving: false before focusing so the draw button is enabled in the DOM.
+    // Commit the exit before focusing so the hidden header and its draw button show again.
     flushSync(() => {
       setEditing(false);
       setEditStatus({ dirty: false, saving: false });
@@ -390,10 +394,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // keeps its keys (C, arrows) without focusing the media, whose tooltip shows the file path.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves DOM focus back to the dialog after the comment field unmounts.
   useEffect(() => {
-    if (pendingRegion === null && document.activeElement === document.body) {
+    if (pendingRegion === null && view.document.activeElement === view.document.body) {
       popupRef.current?.focus({ preventScroll: true });
     }
-  }, [pendingRegion]);
+  }, [pendingRegion, view]);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
       return;
@@ -416,7 +420,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       event.stopPropagation();
       return;
     }
-    if (preview.images.length <= 1) return;
+    if (imageCount <= 1) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       event.stopPropagation();
@@ -434,6 +438,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     const onEscape = (event: globalThis.KeyboardEvent) => {
       // While drawing, the dialog's own close handler cancels the drawing.
       if (editing || event.key !== "Escape" || event.isComposing || isContextMenuOpen()) return;
+      if (event.target instanceof Element && event.target.closest("[data-citation-comment-editor]"))
+        return;
       event.preventDefault();
       event.stopPropagation();
       // Each Escape backs out one step: the pending region, then region selection (and a video's
@@ -447,9 +453,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         close();
       }
     };
-    window.addEventListener("keydown", onEscape, { capture: true });
-    return () => window.removeEventListener("keydown", onEscape, { capture: true });
-  }, [close, editing, pendingRegion, selecting]);
+    view.addEventListener("keydown", onEscape, { capture: true });
+    return () => view.removeEventListener("keydown", onEscape, { capture: true });
+  }, [close, editing, pendingRegion, selecting, view]);
   if (!item) return null;
   const editTarget = editing && !isVideo ? item.edit : undefined;
   const citeOverlay =
@@ -461,6 +467,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         onSelect={setPendingRegion}
       />
     ) : undefined;
+  const imageUnavailable = item.src === null || failedImageSrc === item.src;
   const openOriginalLink =
     item.originalUrl && resolveExternalWebLinkHost(item.originalUrl) !== null ? (
       <OpenMediaLink originalUrl={item.originalUrl} />
@@ -517,24 +524,20 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         <DialogTitle className="sr-only">
           {isVideo ? gt`Expanded video preview` : gt`Expanded image preview`}
         </DialogTitle>
-        <Button
-          type="button"
-          ref={closeButtonRef}
-          size="icon"
-          variant="media-close"
-          className="absolute end-0 top-0 z-20 max-[8rem]:end-auto max-[8rem]:left-1/2 max-[8rem]:-translate-x-1/2"
-          onClick={editing ? cancelEdit : close}
-          aria-label={
-            editing
-              ? gt`Cancel drawing`
-              : isVideo
-                ? gt`Close video preview`
-                : gt`Close image preview`
-          }
-        >
-          <XIcon aria-hidden="true" />
-        </Button>
-        {preview.images.length > 1 && (
+        {editing && (
+          <div className="absolute end-0 top-0 z-20">
+            <Button
+              type="button"
+              size="icon"
+              variant="media-close"
+              onClick={cancelEdit}
+              aria-label={gt`Cancel drawing`}
+            >
+              <XIcon aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+        {imageCount > 1 && (
           <Button
             type="button"
             size="icon"
@@ -549,6 +552,121 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         )}
         <MediaActions source={actionsSource} showTooltip={false}>
           <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
+            <div
+              className={cn(
+                "mb-2 flex w-full min-w-[min(14rem,var(--media-width))] items-center gap-2 contain-inline-size",
+                editing && "invisible",
+              )}
+            >
+              <span
+                className="me-auto truncate text-sm font-medium text-white/90"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                {frame
+                  ? gt`${{ name: item.name }} at ${{ time: formatVideoTimestamp(frame.seconds) }}`
+                  : item.name}
+                {imageCount > 1 ? ` (${index + 1}/${imageCount})` : ""}
+              </span>
+              {accessibilityDetails && item.source ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      aria-label={contentsLabel}
+                      aria-pressed={showingAccessibilityDetails}
+                      onClick={() =>
+                        setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
+                      }
+                      size="icon-micro"
+                      variant="overlay"
+                    />
+                  }
+                  label={contentsLabel}
+                >
+                  {showingAccessibilityDetails ? (
+                    <ImageIcon className="size-3" aria-hidden="true" />
+                  ) : (
+                    <TextIcon className="size-3" aria-hidden="true" />
+                  )}
+                </SharedTooltipTrigger>
+              ) : item.source ? (
+                <SnapShotContentsButton source={item.source} side="top" />
+              ) : null}
+              {onAttachFile ? (
+                <AttachPreviewFileButton
+                  source={actionsSource}
+                  disabled={
+                    (item.src === null && actionsSource.asset === undefined) ||
+                    (!isVideo && failedImageSrc === item.src)
+                  }
+                  onAttach={onAttachFile}
+                />
+              ) : null}
+              {item.onCopySnapshot && (
+                <div className="-my-1.5">
+                  <SnapShotCopyButton onCopy={item.onCopySnapshot} />
+                </div>
+              )}
+              {citeAvailable ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      aria-pressed={selecting}
+                      aria-keyshortcuts="C"
+                      data-pressed={selecting ? "" : undefined}
+                      disabled={capturingFrame || editing}
+                      onClick={toggleCiteMode}
+                      size="micro"
+                      variant="overlay"
+                    />
+                  }
+                  label={
+                    selecting
+                      ? isVideo
+                        ? gt`Back to the video (C)`
+                        : gt`Stop selecting (C)`
+                      : isVideo
+                        ? gt`Pause and cite a region of this frame (C)`
+                        : gt`Drag a region or click a point to cite (C)`
+                  }
+                >
+                  <SquareDashedMousePointerIcon aria-hidden="true" />
+                  {capturingFrame
+                    ? gt`Capturing…`
+                    : gt({ context: "verb, button that quotes the selected region" })`Cite`}
+                </SharedTooltipTrigger>
+              ) : null}
+              {item.edit && !isVideo ? (
+                <SharedTooltipTrigger
+                  render={
+                    <Button
+                      ref={editButtonRef}
+                      aria-label={gt`Draw on image`}
+                      disabled={showingAccessibilityDetails || imageUnavailable}
+                      onClick={() => {
+                        stopCiting();
+                        setEditing(true);
+                      }}
+                      size="icon"
+                      variant="media-close"
+                    />
+                  }
+                  label={gt`Draw on image`}
+                >
+                  <PencilIcon aria-hidden="true" />
+                </SharedTooltipTrigger>
+              ) : null}
+              <Button
+                type="button"
+                ref={closeButtonRef}
+                size="icon"
+                variant="media-close"
+                onClick={close}
+                aria-label={isVideo ? gt`Close video preview` : gt`Close image preview`}
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            </div>
             {item.type === "video" ? (
               <>
                 {/* Hidden, not unmounted, so leaving the still returns to the paused position. */}
@@ -563,7 +681,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                     name={gt`${{ name: item.name }} at ${{ time: formatVideoTimestamp(frame.seconds) }}`}
                     onError={() => setFailedImageSrc(frame.src)}
                     selecting={selecting}
-                    overlay={citeOverlay}
+                    selectionOverlay={citeOverlay}
                   />
                 ) : null}
               </>
@@ -590,9 +708,13 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 src={item.src}
                 name={item.name}
                 mimeType={itemMimeType(item)}
-                onError={() => setFailedImageSrc(item.src)}
                 selecting={selecting}
                 selectionOverlay={citeOverlay}
+                onError={() => {
+                  setFailedImageSrc(item.src);
+                  setEditing(false);
+                  setEditStatus({ dirty: false, saving: false });
+                }}
                 overlay={
                   editTarget ? (
                     <ImageAnnotationOverlay
@@ -646,112 +768,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 ) : null}
               </PopoverPopup>
             </Popover>
-            <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
-              <span className="truncate" aria-live="polite" aria-atomic="true">
-                {frame
-                  ? gt`${{ name: item.name }} at ${{ time: formatVideoTimestamp(frame.seconds) }}`
-                  : item.name}
-                {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
-              </span>
-              {accessibilityDetails && item.source ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      aria-label={contentsLabel}
-                      aria-pressed={showingAccessibilityDetails}
-                      disabled={editing}
-                      onClick={() =>
-                        setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
-                      }
-                      size="icon-micro"
-                      variant="overlay"
-                    />
-                  }
-                  label={contentsLabel}
-                >
-                  {showingAccessibilityDetails ? (
-                    <ImageIcon className="size-3" aria-hidden="true" />
-                  ) : (
-                    <TextIcon className="size-3" aria-hidden="true" />
-                  )}
-                </SharedTooltipTrigger>
-              ) : item.source ? (
-                <SnapShotContentsButton source={item.source} side="top" />
-              ) : null}
-              {citeAvailable ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      aria-pressed={selecting}
-                      aria-keyshortcuts="C"
-                      data-pressed={selecting ? "" : undefined}
-                      disabled={capturingFrame || editing}
-                      onClick={toggleCiteMode}
-                      size="micro"
-                      variant="overlay"
-                    />
-                  }
-                  label={
-                    selecting
-                      ? isVideo
-                        ? gt`Back to the video (C)`
-                        : gt`Stop selecting (C)`
-                      : isVideo
-                        ? gt`Pause and cite a region of this frame (C)`
-                        : gt`Drag a region or click a point to cite (C)`
-                  }
-                >
-                  <SquareDashedMousePointerIcon aria-hidden="true" />
-                  {capturingFrame
-                    ? gt`Capturing…`
-                    : gt({ context: "verb, button that quotes the selected region" })`Cite`}
-                </SharedTooltipTrigger>
-              ) : null}
-              {item.edit && !isVideo ? (
-                <SharedTooltipTrigger
-                  render={
-                    <Button
-                      ref={editButtonRef}
-                      aria-label={gt`Draw on image`}
-                      aria-pressed={editing}
-                      disabled={showingAccessibilityDetails || editStatus.saving}
-                      onClick={() => {
-                        if (editing) {
-                          cancelEdit();
-                        } else {
-                          stopCiting();
-                          setEditing(true);
-                        }
-                      }}
-                      size="icon-micro"
-                      variant={editing ? "default" : "overlay"}
-                    />
-                  }
-                  label={gt`Draw on image`}
-                >
-                  <PencilIcon className="size-3" aria-hidden="true" />
-                </SharedTooltipTrigger>
-              ) : null}
-              {onAttachFile ? (
-                <AttachPreviewFileButton
-                  source={actionsSource}
-                  disabled={
-                    (item.src === null && actionsSource.asset === undefined) ||
-                    (!isVideo && failedImageSrc === item.src) ||
-                    editing
-                  }
-                  onAttach={onAttachFile}
-                />
-              ) : null}
-              {item.onCopySnapshot && (
-                <div className="-my-1.5">
-                  <SnapShotCopyButton onCopy={item.onCopySnapshot} />
-                </div>
-              )}
-            </div>
           </div>
         </MediaActions>
-        {preview.images.length > 1 && (
+        {imageCount > 1 && (
           <Button
             type="button"
             size="icon"
@@ -806,9 +825,9 @@ function closeExpandedImagePreview(): void {
 }
 
 // Leaving the thread's route (or the chat view) drops its preview.
-registerThreadOverlay((threadKey) => {
+registerChatOverlay((shown) => {
   const current = appAtomRegistry.get(expandedImagePreviewAtom);
-  if (current !== null && current.threadKey !== threadKey) closeExpandedImagePreview();
+  if (current !== null && !shown(current.threadKey)) closeExpandedImagePreview();
 });
 
 export function ExpandedImageDialogHost({

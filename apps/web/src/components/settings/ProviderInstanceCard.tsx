@@ -119,12 +119,14 @@ type EnvironmentDraftRow = {
   readonly valueRedacted?: boolean;
 };
 
+let savedEnvironmentVariableRowId = 0;
+
 function makeEnvironmentDraftRow(
   variable: ProviderInstanceEnvironmentVariable,
-  index: number,
+  id: string,
 ): EnvironmentDraftRow {
   return {
-    id: `${index}:${variable.name}`,
+    id,
     name: variable.name,
     value: variable.value,
     sensitive: variable.sensitive,
@@ -141,8 +143,22 @@ function environmentRowBlocksPublish(row: EnvironmentDraftRow): boolean {
   );
 }
 
-const toEnvironmentDraftRows = (environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>) =>
-  environment.map(makeEnvironmentDraftRow);
+// A reseed gives each variable the id of the next unclaimed row with its current name, so another
+// tab's edit neither remounts a row mid-typing nor hands its typed value to another variable.
+function toEnvironmentDraftRows(
+  environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>,
+  previousRows: ReadonlyArray<EnvironmentDraftRow> = [],
+) {
+  const unclaimed = [...previousRows];
+  return environment.map((variable) => {
+    const match = unclaimed.findIndex((row) => row.name === variable.name);
+    const [previous] = match < 0 ? [] : unclaimed.splice(match, 1);
+    return makeEnvironmentDraftRow(
+      variable,
+      previous?.id ?? `saved-env-${savedEnvironmentVariableRowId++}`,
+    );
+  });
+}
 
 function environmentValuesEqual(
   left: ProviderInstanceEnvironmentVariable["value"],
@@ -376,7 +392,7 @@ function ProviderEnvironmentFieldRow(props: {
               autoComplete="off"
               value={typeof value === "string" ? value : ""}
               onCommit={(next) => props.onCommit(props.field, next)}
-              placeholder={props.field.placeholder && props.field.placeholder}
+              placeholder={props.field.placeholder}
               spellCheck={false}
             />
           ) : (
@@ -386,7 +402,7 @@ function ProviderEnvironmentFieldRow(props: {
               className="min-w-0 flex-1"
               value={value}
               onCommit={(next) => props.onCommit(props.field, next)}
-              placeholder={props.field.placeholder && props.field.placeholder}
+              placeholder={props.field.placeholder}
               configured={props.variable?.valueRedacted === true}
               spellCheck={false}
               aria-label={props.field.label}
@@ -428,7 +444,7 @@ export function ProviderEnvironmentSection(props: {
     storedDraft,
     props.environment,
     providerEnvironmentsEqual,
-    toEnvironmentDraftRows,
+    (environment) => toEnvironmentDraftRows(environment, storedDraft.rows),
   );
   if (draft.rows !== storedDraft.rows) {
     // Keep rows the server never acknowledged, even across an external reseed.
@@ -1226,7 +1242,9 @@ export function ProviderInstanceCard({
         data-slot="settings-row"
         className={cn(
           "group relative flex min-h-18 items-center gap-3 px-3 py-3 transition-colors sm:px-4",
-          selected ? "bg-foreground/[0.06]" : "hover:bg-muted/25",
+          selected
+            ? "bg-foreground/[0.06] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+            : "hover:bg-muted/25",
         )}
       >
         <div
@@ -1245,7 +1263,9 @@ export function ProviderInstanceCard({
           {titleIconNode}
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="truncate text-sm font-medium text-foreground">{displayName}</span>
+              <span dir="auto" className="truncate text-sm font-medium text-foreground">
+                {displayName}
+              </span>
               {poolBadge}
               {versionLabel ? (
                 <code className="max-w-24 shrink-0 truncate text-xs text-muted-foreground">
@@ -1456,6 +1476,8 @@ export function ProviderInstanceCard({
               />
               <DraftInput
                 id={`provider-instance-${instanceId}-display-name`}
+                aria-label={gt`Display name`}
+                dir="auto"
                 size="sm"
                 className="min-w-0 flex-1 @min-[32rem]/settings-row:w-56"
                 value={instance.displayName ?? ""}

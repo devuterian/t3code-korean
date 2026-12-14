@@ -1,15 +1,7 @@
-import { describe, expect, it, vi } from "@effect/vitest";
+import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  type GitCommandError,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  type Project,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
-import * as DateTime from "effect/DateTime";
+import { type GitCommandError } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -18,24 +10,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../config.ts";
-import { OrchestratorDispatchError } from "../orchestration-v2/Orchestrator.ts";
-import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
-import * as ProjectService from "../project/ProjectService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
-import * as GitWorkflowService from "./GitWorkflowService.ts";
 import * as ThreadLocalCheckout from "./ThreadLocalCheckout.ts";
-
-const threadId = ThreadId.make("thread-move-to-local");
-const projectId = ProjectId.make("project-move-to-local");
-
-interface OtherThread {
-  readonly id: string;
-  readonly title: string;
-  readonly worktreePath: string | null;
-  readonly archived?: boolean;
-  readonly running?: boolean;
-}
+import { makeHarness, threadId } from "./ThreadLocalCheckout.testkit.ts";
 
 interface Fixture {
   readonly root: string;
@@ -48,7 +25,7 @@ interface Fixture {
 }
 
 const gitLayer = GitVcsDriver.layer.pipe(
-  Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "move-to-local-git-" })),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "move-to-local-git-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
@@ -78,136 +55,6 @@ const makeFixture = Effect.fn("makeFixture")(function* () {
   yield* git(worktree, ["commit", "-m", "feature work"]);
   return { root, local, worktree, git } satisfies Fixture;
 });
-
-interface HarnessOptions {
-  readonly fixture: Fixture;
-  readonly threadBranch?: string | null;
-  readonly threadWorktreePath?: string | null;
-  readonly selfRunning?: boolean;
-  readonly others?: ReadonlyArray<OtherThread>;
-  readonly dispatchFails?: boolean;
-  readonly dispatchGate?: Effect.Effect<void>;
-}
-
-const makeHarness = (options: HarnessOptions) => {
-  const { fixture } = options;
-  const thread = {
-    id: threadId,
-    projectId,
-    title: "Moving thread",
-    branch: options.threadBranch === undefined ? "feature" : options.threadBranch,
-    worktreePath:
-      options.threadWorktreePath === undefined ? fixture.worktree : options.threadWorktreePath,
-    archivedAt: null,
-    deletedAt: null,
-  };
-  const shell = (
-    id: string,
-    title: string,
-    worktreePath: string | null,
-    archived: boolean,
-    running: boolean,
-  ) =>
-    ({
-      id: ThreadId.make(id),
-      projectId,
-      title,
-      worktreePath,
-      archivedAt: archived ? DateTime.makeUnsafe(0) : null,
-      activeRunId: running ? "run-active" : null,
-    }) as unknown as OrchestrationV2ThreadShell;
-  const shells = () => [
-    shell(threadId, thread.title, thread.worktreePath, false, options.selfRunning ?? false),
-    ...(options.others ?? []).map((other) =>
-      shell(
-        other.id,
-        other.title,
-        other.worktreePath,
-        other.archived ?? false,
-        other.running ?? false,
-      ),
-    ),
-  ];
-
-  const dispatch = vi.fn((command: { readonly worktreePath?: string | null }) =>
-    (options.dispatchGate ?? Effect.void).pipe(
-      Effect.andThen(
-        options.dispatchFails
-          ? Effect.fail(
-              new OrchestratorDispatchError({
-                commandId: "command-test" as never,
-                commandType: "thread.metadata.update",
-                cause: "worktree changed",
-              }),
-            )
-          : Effect.sync(() => {
-              thread.worktreePath = command.worktreePath ?? null;
-              return {} as never;
-            }),
-      ),
-    ),
-  );
-
-  const layer = Layer.mergeAll(
-    Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getThreadRecords: () =>
-        Effect.succeed({ thread: { ...thread } } as unknown as OrchestrationV2ThreadProjection),
-      listProjectThreads: () => Effect.succeed(shells().filter((item) => item.archivedAt === null)),
-      getShellSnapshot: (snapshotOptions) =>
-        Effect.succeed({
-          threads:
-            snapshotOptions?.location === "archive"
-              ? []
-              : shells().filter((item) => item.archivedAt === null),
-          archivedThreads: shells().filter((item) => item.archivedAt !== null),
-        } as never),
-      dispatch: dispatch as never,
-    } satisfies Partial<ThreadManagementService.ThreadManagementService["Service"]>),
-    Layer.mock(ProjectService.ProjectService)({
-      getById: () =>
-        Effect.succeedSome({
-          id: projectId,
-          title: "Project",
-          workspaceRoot: fixture.local,
-          scripts: [],
-        } as unknown as Project),
-    } satisfies Partial<ProjectService.ProjectService["Service"]>),
-    Layer.effect(GitWorkflowService.GitWorkflowService)(
-      Effect.gen(function* () {
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        return GitWorkflowService.GitWorkflowService.of({
-          repositoryRoot: (cwd: string) => Effect.succeed(cwd),
-          removeWorktree: (input: {
-            readonly cwd: string;
-            readonly path: string;
-            readonly force?: boolean;
-          }) =>
-            driver
-              .execute({
-                operation: "test.removeWorktree",
-                cwd: input.cwd,
-                args: ["worktree", "remove", ...(input.force ? ["--force"] : []), input.path],
-              })
-              .pipe(Effect.asVoid),
-          invalidateStatus: () => Effect.void,
-        } as unknown as GitWorkflowService.GitWorkflowService["Service"]);
-      }),
-    ),
-    Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({
-      refreshStatus: () => Effect.void as never,
-    } satisfies Partial<VcsStatusBroadcaster.VcsStatusBroadcaster["Service"]>),
-  );
-
-  const move = (input: Partial<ThreadLocalCheckout.MoveThreadToLocalCheckoutInput> = {}) =>
-    ThreadLocalCheckout.moveThreadToLocalCheckout({ threadId, ...input }).pipe(
-      Effect.provide(layer),
-    );
-
-  const preview = () =>
-    ThreadLocalCheckout.previewMoveThreadToLocalCheckout({ threadId }).pipe(Effect.provide(layer));
-
-  return { thread, dispatch, move, preview };
-};
 
 const expectCode = (exit: Exit.Exit<unknown, unknown>, code: string) => {
   if (!Exit.isFailure(exit)) expect.fail(`Expected failure ${code}, got success`);

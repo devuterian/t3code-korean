@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Full Disk Access is only observable by touching a TCC-protected file.
+// oxlint-disable effecttsgo/node-builtin-import -- Full Disk Access is only observable by touching a TCC-protected file.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

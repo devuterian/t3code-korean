@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Launches the bundled Swift PermissionFlow helper.
-// @effect-diagnostics globalTimers:off -- Poll TCC only while the native permission helper is open.
+// oxlint-disable effecttsgo/node-builtin-import -- Launches the bundled Swift PermissionFlow helper.
+// oxlint-disable effecttsgo/global-timers -- Poll TCC only while the native permission helper is open.
 import * as NodeChildProcess from "node:child_process";
 import * as Electron from "electron";
 

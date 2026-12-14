@@ -11,7 +11,6 @@ import {
 } from "./providerInstance.ts";
 import {
   AntigravitySettings,
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   CodexSettings,
@@ -30,7 +29,6 @@ import {
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
@@ -222,7 +220,6 @@ describe("resolveIdleCompaction", () => {
 describe("ClientSettings thread auto-switch", () => {
   it("stays off when existing settings omit the preference", () => {
     expect(decodeClientSettings({}).threadAutoSwitchMode).toBe("off");
-    expect(decodeClientSettingsPatch({})).not.toHaveProperty("threadAutoSwitchMode");
   });
 
   it.each(["off", "attention", "attention-or-done"] as const)(
@@ -230,9 +227,6 @@ describe("ClientSettings thread auto-switch", () => {
     (threadAutoSwitchMode) => {
       const settings = decodeClientSettings({ threadAutoSwitchMode });
       expect(encodeClientSettings(settings).threadAutoSwitchMode).toBe(threadAutoSwitchMode);
-      expect(decodeClientSettingsPatch({ threadAutoSwitchMode }).threadAutoSwitchMode).toBe(
-        threadAutoSwitchMode,
-      );
     },
   );
 
@@ -240,7 +234,6 @@ describe("ClientSettings thread auto-switch", () => {
     "rejects unsupported thread auto-switch mode %s",
     (threadAutoSwitchMode) => {
       expect(() => decodeClientSettings({ threadAutoSwitchMode })).toThrow();
-      expect(() => decodeClientSettingsPatch({ threadAutoSwitchMode })).toThrow();
     },
   );
 });
@@ -263,13 +256,13 @@ describe("ClientSettings conversation font size", () => {
   });
 
   it("accepts a reset back to following the interface size", () => {
-    expect(decodeClientSettingsPatch({ fontSizeConversation: null })).toEqual({
+    expect(decodeClientSettings({ fontSizeConversation: null })).toMatchObject({
       fontSizeConversation: null,
     });
   });
 
   it.each([11, 21, 15.5])("rejects an invalid conversation size: %s", (value) => {
-    expect(() => decodeClientSettingsPatch({ fontSizeConversation: value })).toThrow();
+    expect(() => decodeClientSettings({ fontSizeConversation: value })).toThrow();
   });
 });
 

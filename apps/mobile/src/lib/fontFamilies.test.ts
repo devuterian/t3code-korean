@@ -1,8 +1,6 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { DEFAULT_MOBILE_FONT_ID, resolveMobileFontId } from "./fontFamilies";
-
-vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+import { DEFAULT_MOBILE_FONT_ID, resolveMobileFontId } from "./appearancePreferences";
 
 describe("resolveMobileFontId", () => {
   it("follows the device font until a typeface is chosen", () => {

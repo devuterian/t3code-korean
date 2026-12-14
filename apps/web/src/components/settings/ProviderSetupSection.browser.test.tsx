@@ -389,7 +389,7 @@ describe("Native Codex sign-in browser", () => {
     expect(open).toHaveBeenCalledWith("", "_blank");
     expect(setup.startAuth).toHaveBeenCalledWith({
       environmentId,
-      input: { instanceId: nativeInstanceId },
+      input: { instanceId: nativeInstanceId, callbackMode: "client" },
     });
 
     setup.auth = authState({

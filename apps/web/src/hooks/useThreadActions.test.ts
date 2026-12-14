@@ -2,18 +2,12 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { runArchivedThreadBatch } from "./useThreadActions";
-import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
-
-vi.mock("../lib/archivedThreadsState", () => ({
-  refreshArchivedThreadsForEnvironment: vi.fn(),
-}));
+import * as archivedThreads from "../lib/archivedThreadsState";
 
 describe("runArchivedThreadBatch", () => {
-  afterEach(() => vi.clearAllMocks());
-
   const local = EnvironmentId.make("environment-local");
   const remote = EnvironmentId.make("environment-remote");
   const targets = [
@@ -31,18 +25,20 @@ describe("runArchivedThreadBatch", () => {
     ];
     const run = vi.fn(async () => results.shift()!);
 
+    using refresh = vi.spyOn(archivedThreads, "refreshArchivedThreadsForEnvironment");
     await expect(runArchivedThreadBatch(targets, run)).resolves.toBe(firstFailure);
 
     expect(run).toHaveBeenCalledTimes(3);
-    expect(vi.mocked(refreshArchivedThreadsForEnvironment).mock.calls).toEqual([[local], [remote]]);
+    expect(refresh.mock.calls).toEqual([[local], [remote]]);
   });
 
   it("stops at an interruption without reporting it", async () => {
     const run = vi.fn(async () => AsyncResult.failure(Cause.interrupt()));
 
+    using refresh = vi.spyOn(archivedThreads, "refreshArchivedThreadsForEnvironment");
     await expect(runArchivedThreadBatch(targets, run)).resolves.toBeNull();
 
     expect(run).toHaveBeenCalledOnce();
-    expect(vi.mocked(refreshArchivedThreadsForEnvironment).mock.calls).toEqual([[local]]);
+    expect(refresh.mock.calls).toEqual([[local]]);
   });
 });

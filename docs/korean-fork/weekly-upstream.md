@@ -7,7 +7,7 @@ progress, no `rm` (move to Trash), confirm before deleting big things.
 
 Paths: repo `<project path>`, Windows checkout
 `C:\<user>\src\t3code-korean-v3` on `ssh <windows-host>` (PowerShell).
-Node 26 on the Mac: `source ~/.nvm/nvm.sh; nvm use 26.13.1; export PATH="$PWD/node_modules/.bin:$PATH"`.
+Node 26 on the Mac: `source ~/.nvm/nvm.sh; nvm use "$(node -p 'require("./package.json").engines.node')"; export PATH="$PWD/node_modules/.bin:$PATH"`.
 In zsh, write `"${TAG}:path"`, never `$TAG:path` (`:a`, `:r` are modifiers).
 
 ## 0. Before starting
@@ -44,26 +44,30 @@ A fix is committed there once and never copied between branches; release numbers
 live in `v*-ko.N` tags, not in branch names. `git merge --no-ff --no-commit "${TAG}"`.
 
 If there are conflicts, list them (`git diff --name-only --diff-filter=U`) and
-resolve them with Sonnet subagents, about 40 files each, using
+resolve them with GPT-6.3 Astra (medium) subagents, about 40 files each, using
 [merge-brief.md](merge-brief.md). Then delete what the agents marked `DELETE`
 (`git rm`), check that no conflict markers remain, `git add` the resolved files
 and commit `Merge upstream ${TAG} into the Korean fork`.
 
 ## 3. Install and typecheck
 
-`pnpm install`, then `vp run --concurrency-limit 2 typecheck` (the default 4
-parallel checks get OOM-killed, exit 137, on this Mac; if web or mobile still
-dies, run `effect-tsgo tsrs --noEmit` in that app alone). Fix every error (fork
-features adapt to upstream's APIs; upstream wins on structure). For many errors,
-hand them to one Opus subagent with the logs. Run tests next to changed files
-with `vp test run <files>`, never repo-wide. Before committing, `vp lint` the
-files that differ from the upstream tag; upstream keeps adding rules that fork
-code trips.
+After the merge, reselect the Node version from `package.json` and run
+`pnpm install`. Upstream now checks types and lint together. Check the fork's
+changed sources against the nightly before committing:
+
+```sh
+git diff --name-only -z --diff-filter=ACMRT "$TAG" -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.mts' '*.cts' '*.astro' |
+  xargs -0 effect-tsgo vp check --no-fmt --no-error-on-unmatched-pattern
+```
+
+Fix every error (fork features adapt to upstream's APIs, upstream wins on structure).
+For many errors, hand them to a GPT-6.3 Astra (medium) subagent with the logs.
+Run tests next to changed files with `vp test run <files>`, never repo-wide.
 
 ## 4. Korean copy
 
 Since v0.1.12 the fork uses upstream's General Translation setup
-(`docs/internals/i18n.md`): fork code wraps copy with `<T>`, `useGT()`/`gt()`,
+(`docs/internals/14_i18n.md`): fork code wraps copy with `<T>`, `useGT()`/`gt()`,
 `msg()` + `useMessages()`/`m()` exactly like upstream, and all Korean lives in
 `apps/{web,mobile,desktop}/src/i18n/translations/ko.json`, keyed by a hash of
 the English text. There are no fork dictionaries any more, so a merge conflict
@@ -77,7 +81,7 @@ node scripts/i18n-check.ts                                          # catalogs m
 
 Upstream ships its own `ko.json` in 합쇼체, so every merge brings new upstream
 Korean to rewrite as well as new English to translate. Hand the JSON from the
-missing script to Sonnet subagents (about 250 entries each) with the Copy rules
+missing script to GPT-6.3 Astra (medium) subagents (about 250 entries each) with the Copy rules
 below; they return `{key: Korean}` and you write it into `ko.json` (JSX entries
 keep their exact structure; check that ICU variables match the English).
 Product names and pure variable strings that stay English are skipped by the
@@ -86,7 +90,7 @@ script.
 ### Copy
 
 All Korean follows the UX-writing skill
-(`<skills dir>/ux-writing/SKILL.md`): Samsung One UI 해요체, nouns for
+(`<skills dir>/marie-ux-writing/SKILL.md`): Samsung One UI 해요체, nouns for
 titles/statuses, short verbs for buttons, `~해요` for descriptions and errors,
 `~할까요?` for confirmations, no 합쇼체, no `~해 주세요`, no `!`. Glossary:
 thread 스레드, project 프로젝트, worktree 워크트리, environment 환경,
@@ -98,9 +102,10 @@ composer 입력창, side chat 사이드 채팅. Check with
 
 ## 5. Commit
 
-`git add` the changed paths and commit. The pre-commit hook runs fmt, lint and
-knip on staged files; fix what it reports instead of skipping it. Commit
-everything for one step at once (partial staging makes knip see a mixed tree).
+`git add` the changed paths and commit. The pre-commit hook formats and lints staged
+files. Fix what it reports instead of skipping it. Commit everything for one step at
+once. Before pushing, run `vp run check:changed "$TAG" --concurrency 2` to check
+the merged fork against the nightly, including types, tests and knip.
 
 ## 6. Version
 

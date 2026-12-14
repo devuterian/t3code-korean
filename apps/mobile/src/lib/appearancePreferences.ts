@@ -1,3 +1,4 @@
+import type { MobileFontId, MobileMonoFontId } from "./fontFamilies";
 import { MOBILE_CODE_SURFACE, MOBILE_TYPOGRAPHY } from "./typography";
 import {
   DEFAULT_TERMINAL_FONT_SIZE,
@@ -6,6 +7,17 @@ import {
   TERMINAL_FONT_SIZE_STEP,
   normalizeTerminalFontSize,
 } from "../features/terminal/terminalPreferences";
+
+export const DEFAULT_MOBILE_FONT_ID: MobileFontId = "system";
+export const DEFAULT_MOBILE_MONO_FONT_ID: MobileMonoFontId = "system";
+
+export function resolveMobileFontId(value: unknown): MobileFontId {
+  return value === "system" || value === "dm-sans" ? value : DEFAULT_MOBILE_FONT_ID;
+}
+
+export function resolveMobileMonoFontId(value: unknown): MobileMonoFontId {
+  return value === "system" || value === "meslo" ? value : DEFAULT_MOBILE_MONO_FONT_ID;
+}
 
 export const DEFAULT_BASE_FONT_SIZE = MOBILE_TYPOGRAPHY.body.fontSize;
 export const MIN_BASE_FONT_SIZE = 11;

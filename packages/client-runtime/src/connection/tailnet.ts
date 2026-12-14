@@ -45,37 +45,47 @@ function peerRoute(peer: AuthTailnetPeer, httpBaseUrl: string) {
  * under another address is added as an extra route; a switched-off one, one the user removed, and
  * this client's own primary environment are left alone. Every failure is swallowed: a peer that refuses, times out, or is a different machine is skipped.
  */
-export const connectTailnetPeers = Effect.fn("clientRuntime.connection.connectTailnetPeers")(
-  function* (peers: ReadonlyArray<AuthTailnetPeer>) {
-    const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
-    const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
-    const dismissed = yield* (yield* TailnetDismissals).list;
-    for (const peer of peers) {
-      yield* Effect.gen(function* () {
-        const httpBaseUrl = normalizeHttpBaseUrl(peer.httpBaseUrl);
-        const environmentId = EnvironmentId.make(peer.environmentId);
-        if (dismissed.has(environmentId)) return;
-        const saved = (yield* SubscriptionRef.get(registry.entries)).get(environmentId);
-        if (saved !== undefined) {
-          if (!saved.enabled || saved.target._tag === "PrimaryConnectionTarget") return;
-          if (
-            findRouteToSameAddress(connectionRoutes(saved), peerRoute(peer, httpBaseUrl)) !==
-            undefined
-          ) {
-            return;
-          }
+const connectTailnetPeers = Effect.fn("clientRuntime.connection.connectTailnetPeers")(function* (
+  peers: ReadonlyArray<AuthTailnetPeer>,
+) {
+  const registry = yield* EnvironmentRegistry.EnvironmentRegistry;
+  const onboarding = yield* ConnectionOnboarding.ConnectionOnboarding;
+  yield* forEachTailnetPairing(peers, registry.entries, onboarding.registerPairing);
+});
+
+export const forEachTailnetPairing = Effect.fnUntraced(function* <E>(
+  peers: ReadonlyArray<AuthTailnetPeer>,
+  entries: EnvironmentRegistry.EnvironmentRegistry["Service"]["entries"],
+  registerPairing: (
+    input: ConnectionOnboarding.PairingConnectionInput,
+  ) => Effect.Effect<unknown, E>,
+) {
+  const dismissed = yield* (yield* TailnetDismissals).list;
+  for (const peer of peers) {
+    yield* Effect.gen(function* () {
+      const httpBaseUrl = normalizeHttpBaseUrl(peer.httpBaseUrl);
+      const environmentId = EnvironmentId.make(peer.environmentId);
+      if (dismissed.has(environmentId)) return;
+      const saved = (yield* SubscriptionRef.get(entries)).get(environmentId);
+      if (saved !== undefined) {
+        if (!saved.enabled || saved.target._tag === "PrimaryConnectionTarget") return;
+        if (
+          findRouteToSameAddress(connectionRoutes(saved), peerRoute(peer, httpBaseUrl)) !==
+          undefined
+        ) {
+          return;
         }
-        const credential = yield* requestTailnetCredential(httpBaseUrl);
-        if (Option.isNone(credential)) return;
-        yield* onboarding.registerPairing({
-          host: peer.httpBaseUrl,
-          pairingCode: credential.value,
-          ...(saved === undefined ? {} : { expectedEnvironmentId: environmentId }),
-        });
-      }).pipe(Effect.ignore);
-    }
-  },
-);
+      }
+      const credential = yield* requestTailnetCredential(httpBaseUrl);
+      if (Option.isNone(credential)) return;
+      yield* registerPairing({
+        host: peer.httpBaseUrl,
+        pairingCode: credential.value,
+        ...(saved === undefined ? {} : { expectedEnvironmentId: environmentId }),
+      });
+    }).pipe(Effect.ignore);
+  }
+});
 
 /** Runs inside a connected environment: whether its descriptor says tailnet auto-connect is on. */
 const tailnetEnabledOnConnected = executeConnectedEnvironmentHttpRequest({

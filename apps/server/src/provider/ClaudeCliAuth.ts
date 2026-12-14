@@ -111,8 +111,9 @@ export const makeClaudeCliAuth = Effect.fn("makeClaudeCliAuth")(function* (optio
           yield* Stream.make(new TextEncoder().encode(`${value}\n`)).pipe(
             Stream.run(child.stdin),
             Effect.mapError(
-              () =>
+              (cause) =>
                 new ProviderSetupError({
+                  cause,
                   instanceId,
                   operation: "complete",
                   detail: "Claude could not accept the code. Start sign-in again.",
@@ -219,8 +220,9 @@ export const makeClaudeCliAuth = Effect.fn("makeClaudeCliAuth")(function* (optio
       Effect.scoped,
       Effect.timeout("20 seconds"),
       Effect.mapError(
-        () =>
+        (cause) =>
           new ProviderSetupError({
+            cause,
             instanceId,
             operation: "logout",
             detail: "Could not sign out of Claude. Try again.",

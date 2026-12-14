@@ -374,8 +374,9 @@ export const makeCodexAccountAuth = Effect.fn("makeCodexAccountAuth")(function* 
       Effect.timeout("20 seconds"),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
       Effect.mapError(
-        () =>
+        (cause) =>
           new ProviderSetupError({
+            cause,
             instanceId: options.instanceId,
             operation: "logout",
             detail: "Could not sign out of Codex. Try again.",

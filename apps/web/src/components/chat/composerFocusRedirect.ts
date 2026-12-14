@@ -5,6 +5,7 @@ import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
+import { eventDocument } from "~/lib/ownerWindow";
 
 export const TYPE_TO_FOCUS_EDITABLE_SELECTOR = [
   "input",
@@ -64,12 +65,13 @@ export function eventPathContainsSelector(event: Event, selector: string): boole
 
 const SECRET_REQUEST_SELECTOR = '[data-v2-item-type="secret_request"]';
 const SURFACE_LAUNCHER_KEYS_ATTRIBUTE = "data-surface-launcher-keys";
+const PENDING_USER_INPUT_OPTIONS_ATTRIBUTE = "data-pending-user-input-options";
 
 // The right-panel launcher registers its own window capture listener when it
 // mounts. When the panel opens after page load that listener runs after ours,
 // so we must leave its letters alone or the composer takes them first.
 function isSurfaceLauncherKey(event: KeyboardEvent): boolean {
-  const launcherKeys = document
+  const launcherKeys = eventDocument(event)
     .querySelector(`[${SURFACE_LAUNCHER_KEYS_ATTRIBUTE}]`)
     ?.getAttribute(SURFACE_LAUNCHER_KEYS_ATTRIBUTE)
     ?.toLowerCase();
@@ -77,9 +79,21 @@ function isSurfaceLauncherKey(event: KeyboardEvent): boolean {
   return key !== null && (launcherKeys?.includes(key) ?? false);
 }
 
+// ComposerPendingUserInputPanel listens on document bubble for 1-9 option
+// shortcuts, so leave active option digits alone instead of typing into the composer.
+function isPendingUserInputOptionKey(event: KeyboardEvent): boolean {
+  if (!/^[1-9]$/.test(event.key)) return false;
+  const rawCount = eventDocument(event)
+    .querySelector(`[${PENDING_USER_INPUT_OPTIONS_ATTRIBUTE}]`)
+    ?.getAttribute(PENDING_USER_INPUT_OPTIONS_ATTRIBUTE);
+  if (!rawCount) return false;
+  const optionCount = Number.parseInt(rawCount, 10);
+  return Number.isInteger(optionCount) && Number.parseInt(event.key, 10) <= optionCount;
+}
+
 function isKeyClaimedInPath(event: KeyboardEvent): boolean {
-  if (event.shiftKey) return false;
-  const key = event.key.toUpperCase();
+  const base = event.key === " " ? "Space" : event.key.toUpperCase();
+  const key = event.shiftKey ? `Shift+${base}` : base;
   return event
     .composedPath()
     .some(
@@ -91,7 +105,8 @@ function isKeyClaimedInPath(event: KeyboardEvent): boolean {
 
 export function shouldRedirectInputToComposer(event: Event): boolean {
   if (event.defaultPrevented) return false;
-  const selection = window.getSelection();
+  const doc = eventDocument(event);
+  const selection = doc.getSelection();
   if (
     isInSideChatPane(event.target) ||
     isInSideChatPane(selection?.anchorNode?.parentElement ?? null)
@@ -102,45 +117,47 @@ export function shouldRedirectInputToComposer(event: Event): boolean {
   if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR)) return false;
   if (
-    Array.from(document.querySelectorAll(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)).some(
+    Array.from(doc.querySelectorAll(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)).some(
       (layer) =>
-        !pendingCitation?.commentInput?.pending ||
+        !pendingCitations.get(doc)?.commentInput?.pending ||
         !layer.querySelector("[data-citation-comment-editor]"),
     )
   )
     return false;
-  if (document.querySelector('[data-chat-column-maximized-away="true"]')) return false;
+  if (doc.querySelector('[data-chat-column-maximized-away="true"]')) return false;
   return true;
 }
 
-let pendingCitation: AssistantCitationSourceAnchor | undefined;
+const pendingCitations = new WeakMap<Document, AssistantCitationSourceAnchor>();
 
 type ActiveCite = (text: string) => AssistantCitationSourceAnchor | null;
-let activeCite: ActiveCite | undefined;
+const activeCites = new WeakMap<Document, ActiveCite>();
 
-export function registerActiveCite(cite: ActiveCite) {
-  activeCite = cite;
+export function registerActiveCite(cite: ActiveCite, doc = document) {
+  activeCites.set(doc, cite);
   return () => {
-    if (activeCite === cite) activeCite = undefined;
+    if (activeCites.get(doc) === cite) {
+      activeCites.delete(doc);
+      pendingCitations.delete(doc);
+    }
   };
 }
 
 function citeSelectionInput(event: Event, text: string): boolean {
   if (getClientSettings().typingWithSelection !== "cite") return false;
+  const doc = eventDocument(event);
+  const pendingCitation = pendingCitations.get(doc);
   const pending = pendingCitation?.commentInput;
-  if (
-    pending?.pending &&
-    pendingCitation?.source.isConnected &&
-    window.getSelection()?.isCollapsed
-  ) {
+  if (pending?.pending && pendingCitation?.source.isConnected && doc.getSelection()?.isCollapsed) {
     pending.append(text);
     pendingCitation.initialComment = pending.text;
     event.preventDefault();
     event.stopPropagation();
     return true;
   }
-  pendingCitation = activeCite?.(text) ?? undefined;
-  if (!pendingCitation) return false;
+  const anchor = activeCites.get(doc)?.(text);
+  if (!anchor) return false;
+  pendingCitations.set(doc, anchor);
   event.preventDefault();
   event.stopPropagation();
   return true;
@@ -150,11 +167,13 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   if (event.isComposing || event.keyCode === 229) return false;
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (!shouldRedirectInputToComposer(event)) return false;
+  const doc = eventDocument(event);
+  const pendingCitation = pendingCitations.get(doc);
   const pending = pendingCitation?.commentInput;
   if (
     pending?.pending &&
     pendingCitation?.source.isConnected &&
-    window.getSelection()?.isCollapsed &&
+    doc.getSelection()?.isCollapsed &&
     ["Backspace", "Delete", "Escape", "Enter"].includes(event.key)
   ) {
     if (event.key === "Backspace") pending.backspace();
@@ -166,6 +185,7 @@ export function shouldTypeToFocusComposer(event: KeyboardEvent): boolean {
   }
   if (event.key.length !== 1) return false;
   if (isSurfaceLauncherKey(event)) return false;
+  if (isPendingUserInputOptionKey(event)) return false;
   if (isKeyClaimedInPath(event)) return false;
   if (citeSelectionInput(event, event.key)) return false;
 

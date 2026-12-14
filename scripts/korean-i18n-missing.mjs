@@ -12,10 +12,14 @@ const KEEP_ENGLISH = new Set([
   "CPU",
   "Conventional Commits",
   "Dev",
+  "DM Sans",
   "Face ID",
+  "Git",
   "Git URL",
   "HTML",
   "Linux/WSL",
+  "MCP URL",
+  "MesloLGS NF",
   "Nightly",
   "PAIRCODE",
   "PDF",
@@ -36,11 +40,26 @@ const text = (value) =>
         : "";
 
 // Units, abbreviations and GT's JSX markers read the same in Korean.
-const NEUTRAL_WORDS = new Set(["KB", "MB", "GB", "ms", "PR", "vs", "span"]);
-// Strips ICU arguments so "{label}: {value}" count as having no words.
+const NEUTRAL_WORDS = new Set(["KB", "MB", "GB", "ms", "px", "PR", "vs", "span"]);
+// GT encodes an interpolated value as a nested one-element array, e.g. [["label"], ": ", ["value"]].
+const literalText = (value) =>
+  Array.isArray(value)
+    ? value
+        .filter(
+          (part) =>
+            !(
+              Array.isArray(part) &&
+              part.length === 1 &&
+              typeof part[0] === "string" &&
+              /^[a-zA-Z_]\w*$/.test(part[0])
+            ),
+        )
+        .map(text)
+        .join(" ")
+    : text(value);
 const words = (value) =>
   (
-    text(value)
+    literalText(value)
       .replace(/\{[^{}]*\}/g, "")
       .replace(/_gt_value_\d+/g, "")
       .match(/[A-Za-z]{2,}/g) ?? []

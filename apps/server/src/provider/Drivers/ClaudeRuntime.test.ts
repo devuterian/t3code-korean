@@ -63,7 +63,7 @@ it.effect.each(["adapter", "probe"] as const)(
           : buildClaudeCapabilitiesProbeQueryOptions({
               platform: yield* HostProcess.Platform,
               executablePath: process.execPath,
-              // @effect-diagnostics-next-line abortControllerInEffect:off
+              // oxlint-disable-next-line effecttsgo/abort-controller-in-effect -- the SDK probe options require a native controller
               abortController: new AbortController(),
               environment: runtime.environment,
               cwd: "/project",

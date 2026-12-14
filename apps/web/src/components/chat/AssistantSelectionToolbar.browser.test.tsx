@@ -12,27 +12,24 @@ import {
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { page } from "vite-plus/test/browser";
 import {
+  ASSISTANT_CITATION_MAX_ID_LENGTH,
   ASSISTANT_CITATION_MAX_TEXT_LENGTH,
   EnvironmentId,
   ThreadId,
   type AssistantCitation,
 } from "@t3tools/contracts";
+import {
+  __setClientSettingsForTests,
+  __resetClientSettingsPersistenceForTests,
+} from "~/hooks/useSettings";
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
 import { pasteTextToFocusComposer, shouldTypeToFocusComposer } from "./composerFocusRedirect";
 
-const settings = vi.hoisted(() => ({ typingWithSelection: "composer" }));
-vi.mock(import("~/hooks/useSettings"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  getClientSettings: () => ({
-    ...DEFAULT_CLIENT_SETTINGS,
-    typingWithSelection: settings.typingWithSelection as "composer" | "cite",
-  }),
-}));
-
 it("routes selected assistant text through Cite only when enabled", async () => {
-  settings.typingWithSelection = "composer";
+  using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   const viewport = document.createElement("div");
   const source = document.createElement("p");
   source.dataset.assistantCitationSource = "message";
@@ -53,6 +50,7 @@ it("routes selected assistant text through Cite only when enabled", async () => 
   );
   await using _screen = await render(
     <AssistantSelectionToolbar
+      isWorking={false}
       viewport={viewport}
       threadRef={{
         environmentId: EnvironmentId.make("environment"),
@@ -88,7 +86,7 @@ it("routes selected assistant text through Cite only when enabled", async () => 
   expect(pasteTextToFocusComposer(new ClipboardEvent("paste", { clipboardData: plainText }))).toBe(
     "composer paste",
   );
-  settings.typingWithSelection = "cite";
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, typingWithSelection: "cite" });
   const copied = threadChipCopyTarget(
     { environmentId: EnvironmentId.make("environment"), threadId: ThreadId.make("thread") },
     "Copied thread",
@@ -169,7 +167,7 @@ it("routes selected assistant text through Cite only when enabled", async () => 
   expect(onCite).toHaveBeenCalledTimes(2);
   expect(shouldTypeToFocusComposer(new KeyboardEvent("keydown", { key: "z" }))).toBe(true);
   expect(onCite).toHaveBeenCalledTimes(2);
-  source.dataset.assistantCitationSource = "m".repeat(513);
+  source.dataset.assistantCitationSource = "m".repeat(ASSISTANT_CITATION_MAX_ID_LENGTH + 1);
   await select();
   for (const key of ["a", "b"]) {
     const event = new KeyboardEvent("keydown", { key, cancelable: true });
@@ -223,6 +221,7 @@ function InputHarness({ viewport, onCancel }: { viewport: HTMLElement; onCancel:
   return (
     <>
       <AssistantSelectionToolbar
+        isWorking={false}
         viewport={viewport}
         threadRef={{
           environmentId: EnvironmentId.make("environment"),
@@ -256,7 +255,8 @@ function InputHarness({ viewport, onCancel }: { viewport: HTMLElement; onCancel:
 it.each(["Backspace", "Escape", "Enter", "side chat"])(
   "routes keyboard and paste into a mounting editor; %s edits, cancels, or consumes Enter without saving",
   async (editingKey) => {
-    settings.typingWithSelection = "cite";
+    using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, typingWithSelection: "cite" });
     const viewport = document.createElement("div");
     const source = document.createElement("p");
     source.dataset.assistantCitationSource = "message";

@@ -1,90 +1,90 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the native SDK callback reads the child fixture's account outside Effect.
-import * as NodeFSP from "node:fs/promises";
-import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { vi } from "vite-plus/test";
-import * as ClaudeSdk from "@anthropic-ai/claude-agent-sdk";
 import { ProviderInstanceId } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
-import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
+import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
+
+import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../../config.ts";
+import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { claudeCliFixtureSource } from "../ClaudeCliAuth.testkit.ts";
 import * as ModelManifest from "../ModelManifest.ts";
+import * as ProviderHostLive from "../ProviderHostLive.ts";
 import * as ProviderInstallationGate from "../ProviderInstallationGate.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
-import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
-import { claudeCliFixtureSource } from "../ClaudeCliAuth.testkit.ts";
 import { ClaudeDriver } from "./ClaudeDriver.ts";
 
-vi.mock("@anthropic-ai/claude-agent-sdk", { spy: true });
-const parseAccount = Schema.decodeSync(
-  Schema.fromJsonString(Schema.Struct({ email: Schema.String })),
+const driverFixture = String.raw`
+if (process.argv.includes('stream-json')) {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const profile = process.env.CLAUDE_CONFIG_DIR;
+  const lines = require('node:readline').createInterface({ input: process.stdin });
+  lines.on('line', (line) => {
+    const frame = JSON.parse(line);
+    if (frame.type !== 'control_request') return;
+    let response = {};
+    if (frame.request.subtype === 'initialize') {
+      const { email } = JSON.parse(fs.readFileSync(path.join(profile, 'account.json'), 'utf8'));
+      fs.appendFileSync(path.join(profile, 'probes.txt'), email + '\n');
+      response = {
+        commands: [], agents: [], models: [], output_style: 'default', available_output_styles: [],
+        account: { email, subscriptionType: 'pro', tokenSource: 'oauth', apiProvider: 'firstParty' },
+      };
+    } else if (frame.request.subtype === 'get_usage') {
+      response = { rate_limits_available: false, rate_limits: null };
+    }
+    process.stdout.write(JSON.stringify({
+      type: 'control_response',
+      response: { subtype: 'success', request_id: frame.request_id, response },
+    }) + '\n');
+  });
+} else {
+  ${claudeCliFixtureSource}
+}
+`;
+
+const layerTest = Layer.merge(ProviderHostLive.layer, ClaudeAdapterV2.layerQueryRunner).pipe(
+  Layer.provideMerge(Layer.merge(BackgroundPolicy.layer, ServerSecretStore.layer)),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-claude-driver-" }),
+      IdAllocator.layer,
+      McpProviderSessions.layer,
+      ServerSettings.layerTest(),
+      ModelManifest.layerTest,
+      ProviderInstallationGate.layer,
+      ResetCreditCoordinator.layerTest,
+      ProviderLatestVersions.layer,
+      PortScanner.layerTest,
+      Layer.effect(HostPowerMonitor.HostPowerMonitor, HostPowerMonitor.make()),
+      Layer.succeed(
+        ProviderEventLoggers.ProviderEventLoggers,
+        ProviderEventLoggers.NoOpProviderEventLoggers,
+      ),
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("Fixture must not send HTTP")),
+      ),
+    ),
+  ),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
-
-const layerDeps = Layer.mergeAll(
-  ServerConfig.layerTest(process.cwd(), { prefix: "t3-claude-driver-" }),
-  IdAllocator.layer,
-  McpProviderSessions.layer,
-  ServerSettings.layerTest(),
-  ModelManifest.layerTest,
-  ProviderInstallationGate.layer,
-  ResetCreditCoordinator.layerTest,
-  ProviderLatestVersions.layer,
-  Layer.mock(ClaudeAdapterV2.ClaudeAgentSdkQueryRunner)({}),
-  Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-    shouldRunScopeWork: () => Effect.succeed(false),
-  }),
-  Layer.succeed(
-    ProviderEventLoggers.ProviderEventLoggers,
-    ProviderEventLoggers.NoOpProviderEventLoggers,
-  ),
-  Layer.succeed(
-    HttpClient.HttpClient,
-    HttpClient.make(() => Effect.die("Fixture must not send HTTP")),
-  ),
-).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
-
-const layerTest = Layer.effect(
-  ProviderHost.ProviderHost,
-  Effect.gen(function* () {
-    const config = yield* ServerConfig.ServerConfig;
-    const settings = yield* ServerSettings.ServerSettingsService;
-    return ProviderHost.ProviderHost.of({
-      compatibility: (driver, version) =>
-        Effect.succeed(
-          ModelManifest.providerCompatibility(
-            ModelManifest.BUNDLED_MODEL_MANIFEST,
-            driver,
-            version,
-          ),
-        ),
-      paths: config,
-      settings: {
-        get: settings.getSettings,
-        withSnapshot: settings.withSettingsSnapshot,
-        changes: settings.streamChanges,
-        subscribe: settings.subscribeChanges,
-      },
-      shouldRunBackgroundWork: () => Effect.succeed(false),
-      resolveAttachmentPath: () => null,
-      credentials: () => Effect.die("Native Claude owns its credentials"),
-    });
-  }),
-).pipe(Layer.provideMerge(layerDeps));
 
 it.effect(
   "invalidates the populated Claude account cache after native sign-in and guards text generation",
@@ -95,7 +95,7 @@ it.effect(
       const { stateDir } = yield* ServerConfig.ServerConfig;
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-driver-binary-" });
       const binaryPath = path.join(root, "claude");
-      yield* fs.writeFileString(binaryPath, `#!${process.execPath}\n${claudeCliFixtureSource}`, {
+      yield* fs.writeFileString(binaryPath, `#!${process.execPath}\n${driverFixture}`, {
         mode: 0o755,
       });
       const instanceId = ProviderInstanceId.make("private");
@@ -105,34 +105,6 @@ it.effect(
         path.join(configDir, "account.json"),
         '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"before@example.test"}',
       );
-      const query = vi.spyOn(ClaudeSdk, "query").mockImplementation(
-        () =>
-          ({
-            initializationResult: async () => {
-              const account = parseAccount(
-                await NodeFSP.readFile(path.join(configDir, "account.json"), "utf8"),
-              );
-              return {
-                commands: [],
-                agents: [],
-                models: [],
-                output_style: "default",
-                available_output_styles: [],
-                account: {
-                  email: account.email,
-                  subscriptionType: "pro",
-                  tokenSource: "oauth",
-                  apiProvider: "firstParty",
-                },
-              };
-            },
-            usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET: async () => ({
-              rate_limits_available: false,
-              rate_limits: null,
-            }),
-          }) as unknown as ReturnType<typeof ClaudeSdk.query>,
-      );
-      yield* Effect.addFinalizer(() => Effect.sync(() => query.mockRestore()));
       const instance = yield* ClaudeDriver.create({
         instanceId,
         enabled: true,
@@ -169,6 +141,8 @@ it.effect(
         status: "authenticated",
         email: "after@example.test",
       });
-      expect(query.mock.calls).toHaveLength(2);
+      expect(yield* fs.readFileString(path.join(configDir, "probes.txt"))).toBe(
+        "before@example.test\nafter@example.test\n",
+      );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
 );

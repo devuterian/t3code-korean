@@ -124,12 +124,29 @@ it.effect("waits for a newly configured provider and preserves its active auth s
       followStream: (_environmentId, stream) =>
         Stream.provideService(stream, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
     } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+    const configs = new Map<EnvironmentId, ServerConfig>();
     const runtime = Atom.runtime(
       Layer.merge(
         Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-        Layer.mock(Persistence.EnvironmentCacheStore)({
-          loadServerConfig: () => Effect.succeedNone,
-          saveServerConfig: () => Effect.void,
+        Layer.succeed(Persistence.EnvironmentCacheStore, {
+          loadShell: () => Effect.succeedNone,
+          saveShell: () => Effect.void,
+          loadThread: () => Effect.succeedNone,
+          saveThread: () => Effect.void,
+          removeThread: () => Effect.void,
+          loadServerConfig: (id) => Effect.sync(() => Option.fromUndefinedOr(configs.get(id))),
+          saveServerConfig: (id, value) =>
+            Effect.sync(() => {
+              configs.set(id, value);
+            }),
+          loadVcsRefs: () => Effect.succeedNone,
+          saveVcsRefs: () => Effect.void,
+          removeVcsRefs: () => Effect.void,
+          clearVcsRefs: () => Effect.void,
+          clear: (id) =>
+            Effect.sync(() => {
+              configs.delete(id);
+            }),
         }),
       ),
     );

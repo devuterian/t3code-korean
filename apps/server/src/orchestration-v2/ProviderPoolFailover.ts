@@ -63,9 +63,15 @@ export class ProviderUsageLimitHook extends Context.Reference<{
   }),
 }) {}
 
+type Dispatch = Orchestrator.OrchestratorV2Shape["dispatch"];
+export class DispatchOverride extends Context.Reference<(dispatch: Dispatch) => Dispatch>(
+  "t3/orchestration-v2/ProviderPoolFailover/DispatchOverride",
+  { defaultValue: () => (dispatch) => dispatch },
+) {}
+
 const make = Effect.gen(function* () {
   const catalog = yield* ProviderPoolCatalog;
-  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const dispatch = (yield* DispatchOverride)((yield* Orchestrator.OrchestratorV2).dispatch);
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
 
@@ -82,24 +88,22 @@ const make = Effect.gen(function* () {
     const asToday = { type: "finalize", resetAt: input.failure.resetAt ?? null } as const;
     const owner = findProviderPool(yield* catalog.getPublishedProviders, input.providerInstanceId);
     if (owner === null) return asToday;
-    yield* orchestrator
-      .dispatch({
-        type: "run.pool-failover",
-        commandId: runPoolFailoverCommandId(input.attemptId),
-        threadId: input.threadId,
-        runId: input.runId,
-        attemptId: input.attemptId,
-        failure: input.failure,
-      })
-      .pipe(
-        Effect.catchCause((cause) =>
-          Effect.logWarning("orchestration-v2.pool-failover.dispatch-failed", {
-            threadId: input.threadId,
-            runId: input.runId,
-            cause,
-          }),
-        ),
-      );
+    yield* dispatch({
+      type: "run.pool-failover",
+      commandId: runPoolFailoverCommandId(input.attemptId),
+      threadId: input.threadId,
+      runId: input.runId,
+      attemptId: input.attemptId,
+      failure: input.failure,
+    }).pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("orchestration-v2.pool-failover.dispatch-failed", {
+          threadId: input.threadId,
+          runId: input.runId,
+          cause,
+        }),
+      ),
+    );
     const logSkipped = (error: unknown) =>
       Effect.logWarning("orchestration-v2.pool-failover.reset-lookup-failed", {
         threadId: input.threadId,
