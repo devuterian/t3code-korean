@@ -353,7 +353,12 @@ it("reports native quota only for an OpenAI login on a native route", () => {
     model_provider: "hub",
     model_providers: { hub: { base_url: "https://hub.example.com/v1" } },
   };
+  const localProxy = { openai_base_url: "http://127.0.0.1:10100/v1" };
+  const openCodex = { ...localProxy, model_catalog_json: "/home/test/opencodex-catalog.json" };
   const cases = [
+    ["OpenCodex login", chatgpt, true, openCodex, true],
+    ["unidentified local proxy", chatgpt, true, localProxy, false],
+    ["OpenCodex API key", { type: "apiKey" }, true, openCodex, false],
     ["default route", chatgpt, true, {}, true],
     ["openai base url", chatgpt, true, { openai_base_url: "https://chatgpt.com/x" }, true],
     ["openai proxy url", chatgpt, true, { openai_base_url: "https://proxy.example.com" }, false],

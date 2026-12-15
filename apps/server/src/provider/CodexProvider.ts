@@ -129,12 +129,26 @@ export function codexCustomEndpoint(config: unknown): string | undefined {
     : undefined;
 }
 
+function isLocalOpenCodex(config: unknown): boolean {
+  return (
+    codexRouteBaseUrl(config) === "http://127.0.0.1:10100/v1" &&
+    typeof config === "object" &&
+    config !== null &&
+    "model_catalog_json" in config &&
+    typeof config.model_catalog_json === "string" &&
+    /(?:^|[/\\])opencodex-catalog\.json$/.test(config.model_catalog_json)
+  );
+}
+
 // A stored login does not mean this provider's traffic spends that login's quota.
 export const codexRoutesSpendNativeQuota = (
   account: CodexSchema.V2GetAccountResponse,
   config: unknown,
 ): boolean =>
-  account.requiresOpenaiAuth && account.account?.type !== "apiKey" && routesToNativeOpenai(config);
+  account.requiresOpenaiAuth &&
+  account.account?.type !== "apiKey" &&
+  (routesToNativeOpenai(config) ||
+    (account.account?.type === "chatgpt" && isLocalOpenCodex(config)));
 
 const CODEX_APP_SERVER_PROBE_FORCE_KILL_AFTER = "2 seconds" as const;
 const CODEX_CATALOG_REFRESH_TIMEOUT_MS = 3_000;
