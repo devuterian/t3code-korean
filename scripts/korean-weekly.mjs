@@ -481,7 +481,10 @@ dest=/root/.t3/runtime/versions/${v}
 mkdir "$dest"
 tar -xzf ${name} -C "$dest" --strip-components=1 --no-same-owner
 actual=$("$dest/t3" --version)
-test "$(printf '%s' "$actual" | tr ' ' '\\n' | tail -1)" = '${v}'
+case "$actual" in
+  't3 v${v}'|'t3 ${v}'|'${v}') ;;
+  *) exit 1 ;;
+esac
 printf '%s\\n' "$old"`;
 }
 async function phone(v, dryRun) {
