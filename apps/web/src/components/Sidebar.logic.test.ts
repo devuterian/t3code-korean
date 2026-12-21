@@ -607,6 +607,7 @@ describe("Working shelf (beta)", () => {
     it("lists the Working group first or after the inbox, per its position", () => {
       const groups = {
         working: ["w"],
+        waiting: ["wait"],
         pinned: ["p"],
         active: ["a"],
         snoozed: ["z"],
@@ -614,6 +615,7 @@ describe("Working shelf (beta)", () => {
       };
       expect(orderSidebarThreadGroups({ ...groups, workingOnTop: true })).toEqual([
         "w",
+        "wait",
         "p",
         "a",
         "z",
@@ -623,6 +625,7 @@ describe("Working shelf (beta)", () => {
         "p",
         "a",
         "w",
+        "wait",
         "z",
         "s",
       ]);
@@ -632,6 +635,8 @@ describe("Working shelf (beta)", () => {
       const topItems: readonly SidebarListItem[] = [
         marker("working-header"),
         row("w1", "working"),
+        marker("waiting-header"),
+        row("wait1", "waiting"),
         marker("pinned-header"),
         row("p1", "pinned"),
         marker("pinned-divider"),

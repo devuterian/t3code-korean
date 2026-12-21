@@ -701,6 +701,7 @@ export const ClientSettingsSchema = Schema.Struct({
   sidebarWorkingShelfPosition: SidebarWorkingShelfPosition.pipe(
     Schema.withDecodingDefault(Effect.succeed("top" as const)),
   ),
+  sidebarWaitingShelfEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sidebarThreadGroupTint: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   sidebarProjectGroupingMode: SidebarProjectGroupingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SIDEBAR_PROJECT_GROUPING_MODE)),

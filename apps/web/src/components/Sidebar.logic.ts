@@ -223,6 +223,7 @@ export type SidebarListMarker =
   | "settled-placeholder"
   | "pinned-divider"
   | "working-header"
+  | "waiting-header"
   | "snoozed-header"
   | "settled-header";
 
@@ -262,6 +263,7 @@ function sectionAtSidebarSlot(items: readonly SidebarListItem[], index: number):
     if (item.marker === "pinned-header") section = "pinned";
     else if (item.marker === "pinned-divider") section = "active";
     else if (item.marker === "working-header") section = "working";
+    else if (item.marker === "waiting-header") section = "waiting";
     else if (item.marker === "snoozed-header") section = "snoozed";
     else if (item.marker === "settled-header") section = "settled";
   }
@@ -338,7 +340,7 @@ export function resolveSidebarDropTarget(
   }
   const moved = [...rest.slice(0, at), ...block, ...rest.slice(at)];
   const section = sectionAtSidebarSlot(moved, at);
-  if (section === "working" || section === "snoozed") return null;
+  if (section === "working" || section === "waiting" || section === "snoozed") return null;
   if (active.kind === "group" && (section !== active.section || section === "settled")) return null;
   const pinnedOrder: string[] = [];
   const activeOrder: string[] = [];
@@ -352,9 +354,14 @@ export function resolveSidebarDropTarget(
     if (item.kind === "marker") {
       if (item.marker === "pinned-header") inTopShelf = false;
       else if (item.marker === "pinned-divider") currentSection = "active";
-      else if (item.marker === "working-header" && currentSection === "pinned") inTopShelf = true;
+      else if (
+        (item.marker === "working-header" || item.marker === "waiting-header") &&
+        currentSection === "pinned"
+      )
+        inTopShelf = true;
       else if (
         item.marker === "working-header" ||
+        item.marker === "waiting-header" ||
         item.marker === "snoozed-header" ||
         item.marker === "settled-header"
       )
@@ -482,7 +489,8 @@ export function resolveSidebarDropVerb(
   from: SidebarSection,
   to: SidebarSection | null,
 ): SidebarDropVerb | null {
-  if (to === null || to === from || to === "working" || to === "snoozed") return null;
+  if (to === null || to === from || to === "working" || to === "waiting" || to === "snoozed")
+    return null;
   if (to === "pinned") return "pin";
   if (to === "settled") return "settle";
   if (from === "pinned") return "unpin";
@@ -614,7 +622,8 @@ export function planSidebarThreadDrop(input: {
   } = input;
   // An unpinned member of a pinned group has a section other than its row's. Without this, a
   // drop back on its own place would pin it.
-  if (activeSection === "working" || target.stays) return { kind: "none" };
+  if (activeSection === "working" || activeSection === "waiting" || target.stays)
+    return { kind: "none" };
   if (input.supportsSettlement === false && (target.section === "settled" || activeSettled)) {
     return { kind: "none" };
   }
@@ -1314,15 +1323,16 @@ export function sortSidebarInboxThreads<
 export function orderSidebarThreadGroups<T>(input: {
   readonly workingOnTop: boolean;
   readonly working: readonly T[];
+  readonly waiting: readonly T[];
   readonly pinned: readonly T[];
   readonly active: readonly T[];
   readonly snoozed: readonly T[];
   readonly settled: readonly T[];
 }): T[] {
-  const { working, pinned, active, snoozed, settled } = input;
+  const { working, waiting, pinned, active, snoozed, settled } = input;
   return input.workingOnTop
-    ? [...working, ...pinned, ...active, ...snoozed, ...settled]
-    : [...pinned, ...active, ...working, ...snoozed, ...settled];
+    ? [...working, ...waiting, ...pinned, ...active, ...snoozed, ...settled]
+    : [...pinned, ...active, ...working, ...waiting, ...snoozed, ...settled];
 }
 
 export function resolveWorkingStartedAt(

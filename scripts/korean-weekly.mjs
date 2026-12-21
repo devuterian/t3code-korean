@@ -534,13 +534,49 @@ health() { curl -fsS --max-time 2 http://127.0.0.1:3773/.well-known/t3/environme
 label() { grep -oE '"label"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1; }
 expected=$(health | label)
 test -n "$expected"
-stop() {
-  pkill -f '[.]local/bin/t3 serve' || test "$?" = 1
-  for i in {1..10}; do pgrep -f '[.]local/bin/t3 serve' >/dev/null || return 0; sleep .25; done
-  pkill -9 -f '[.]local/bin/t3 serve' || test "$?" = 1
-  for i in {1..8}; do pgrep -f '[.]local/bin/t3 serve' >/dev/null || return 0; sleep .25; done
-  return 1
+# Android blocks ss/netlink. Pin the runtime PID before inspecting its actual listening sockets.
+server() {
+  python -I - "$1" "$2" '${rootfs}' <<'PYTHON'
+import ctypes, json, os, pathlib, select, signal, socket, sys
+mode, version, root = sys.argv[1:]
+data = pathlib.Path(root) / 'root/.t3/userdata'
+state = json.loads((data / 'server-runtime.json').read_text())
+pid = state['pid']
+if type(pid) is not int or pid <= 1 or state['port'] != 3773 or state['serverVersion'] != version:
+    sys.exit('unexpected server runtime')
+libc = ctypes.CDLL(None, use_errno=True)
+handle = libc.pidfd_open(pid, 0)
+if handle < 0:
+    sys.exit('cannot pin server process')
+proc = pathlib.Path('/proc') / str(pid)
+if os.readlink(proc / 'cwd') != root or (proc / 'cmdline').read_bytes().split(bytes(1))[:2] != [b'/root/.local/bin/t3', b'serve']:
+    sys.exit('unexpected server cwd or arguments')
+listener = database = False
+for entry in (proc / 'fd').iterdir():
+    try:
+        target = os.readlink(entry)
+    except FileNotFoundError:
+        continue
+    if target == str(data / 'statev2.sqlite'):
+        database = True
+    if not target.startswith('socket:'):
+        continue
+    fd = libc.pidfd_getfd(handle, int(entry.name), 0)
+    if fd < 0:
+        continue
+    with socket.socket(fileno=fd) as sock:
+        if sock.family in (socket.AF_INET, socket.AF_INET6) and sock.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN) and sock.getsockname()[1] == 3773:
+            listener = True
+if not listener or not database:
+    sys.exit('server listener or database not verified')
+if mode == 'stop':
+    poll = select.poll()
+    poll.register(handle, select.POLLIN)
+    if libc.pidfd_send_signal(handle, signal.SIGTERM, None, 0) != 0 or not poll.poll(20000):
+        sys.exit('server did not stop cleanly')
+PYTHON
 }
+server check '${oldVer}'
 start() { nohup sh "$HOME/start-t3.sh" </dev/null >>${remote}/startup.log 2>&1 & }
 swap() { ln -s "$1" "$link.next.$$" && mv -Tf "$link.next.$$" "$link"; }
 backup=${rootfs}/root/.t3/userdata.bak-${oldVer}-$(date +%Y%m%d%H%M%S)
@@ -548,8 +584,12 @@ backed_up=0
 swapped=0
 rollback() {
   trap - EXIT HUP INT TERM
-  stop || :
-  if [ "$swapped" = 1 ]; then swap '${old}'; fi
+  if [ "$swapped" = 1 ]; then
+    if health >/dev/null 2>&1 || [ -e ${rootfs}/root/.t3/userdata/server-runtime.json ]; then
+      server stop '${v}' || exit 1
+    fi
+    swap '${old}'
+  fi
   if [ "$backed_up" = 1 ] && [ -d "$backup" ]; then
     mv ${rootfs}/root/.t3/userdata "${rootfs}/root/.t3/userdata.failed-${v}-$(date +%Y%m%d%H%M%S)" || :
     cp -a "$backup" ${rootfs}/root/.t3/userdata || :
@@ -566,8 +606,8 @@ rollback() {
   exit 1
 }
 test ! -e "$backup"
+server stop '${oldVer}'
 trap rollback EXIT HUP INT TERM
-stop
 cp -a ${rootfs}/root/.t3/userdata "$backup"
 backed_up=1
 swap '/root/.t3/runtime/versions/${v}/t3'
@@ -576,6 +616,7 @@ start
 end=$((SECONDS+30))
 while (( SECONDS < end )); do
   if body=$(health) && test "$(printf '%s' "$body" | label)" = "$expected" && printf '%s' "$body" | grep -Eq '"serverVersion"[[:space:]]*:[[:space:]]*"${vRe}"' && (( SECONDS <= end )); then
+    server check '${v}'
     trap - EXIT HUP INT TERM; exit 0
   fi
   sleep 1

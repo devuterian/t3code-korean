@@ -689,6 +689,7 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "En curso",
+  "0668127573310264": "En espera",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -2556,6 +2557,8 @@
   "6274c9c302ffafc6": "Barra lateral",
   "b7b0662e634f2b0f": "Agrupa los hilos en ejecución y en supervisión en una sección «En curso». Vuelven a la parte superior de la lista cuando te necesitan. Mientras está activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
   "557a6e22489fb58d": "Sección En curso",
+  "d38fe33366bb028a": "Sección Esperando",
+  "b95ae71225991ac7": "Muestra los hilos que solo esperan un avance externo, como una vigilancia de pull request, en una sección Esperando bajo En curso. Si está desactivada, se quedan en En curso.",
   "bd96d1be6b0a3e4e": "Nuevos hilos",
   "9b342b6e545956b2": "Usar el último proyecto",
   "79f104850584367f": "Inicia los hilos nuevos en el último proyecto que usaste en este dispositivo.",
@@ -12386,6 +12389,7 @@
   "c8c52fccfab3ed12": "Días de inactividad",
   "bd1801b4c1402c9f": "Los valores predeterminados de resolución automática difieren",
   "a39859173ceced06": "Agrupa los hilos activos y en seguimiento en la sección En curso. Vuelven arriba de la lista cuando te necesitan. Mientras esté activado, los hilos activos se ordenan por tiempo y no se pueden mover.",
+  "6b03149b75e8fe1b": "Muestra los hilos que solo esperan un avance externo, como una vigilancia de pull request, en una sección Esperando bajo En curso. Si está desactivada, se quedan en En curso.",
   "3a260203f2c67208": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "dd96626316161779": ["¿Descargar ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -13118,6 +13122,18 @@
   ],
   "ef26178bd63b5b75": "Contrae los hilos en curso.",
   "59f956b4745a8a17": "Expande los hilos en curso.",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo en espera"],
+        "other": [["count"], " hilos en espera"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Contrae los hilos en espera.",
+  "d5b7c7300bde3c23": "Expande los hilos en espera.",
   "e590a7ed65dffcee": [
     [
       "count",

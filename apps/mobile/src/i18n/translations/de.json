@@ -704,6 +704,7 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "In Arbeit",
+  "0668127573310264": "Wartend",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -2526,6 +2527,8 @@
   "6274c9c302ffafc6": "Seitenleiste",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Bereich „In Arbeit“",
+  "d38fe33366bb028a": "Bereich „Wartet“",
+  "b95ae71225991ac7": "Zeigt Threads, die nur auf externen Fortschritt warten, etwa auf eine Pull-Request-Überwachung, in einem Bereich „Wartet“ unter „In Arbeit“. Ist die Option aus, bleiben sie unter „In Arbeit“.",
   "bd96d1be6b0a3e4e": "Neue Threads",
   "9b342b6e545956b2": "Letztes Projekt verwenden",
   "79f104850584367f": "Neue Threads im zuletzt auf diesem Gerät verwendeten Projekt starten.",
@@ -12406,6 +12409,7 @@
   "c8c52fccfab3ed12": "Inaktive Tage",
   "bd1801b4c1402c9f": "Standards für automatisches Erledigen unterscheiden sich",
   "a39859173ceced06": "Laufende und überwachende Threads im Bereich „In Arbeit“ bündeln. Sie rücken in der Liste wieder nach oben, sobald sie dich brauchen. Solange das aktiv ist, werden aktive Threads nach Zeit sortiert und können nicht verschoben werden.",
+  "6b03149b75e8fe1b": "Zeigt Threads, die nur auf externen Fortschritt warten, etwa auf eine Pull-Request-Überwachung, in einem Bereich „Wartet“ unter „In Arbeit“. Ist die Option aus, bleiben sie unter „In Arbeit“.",
   "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [
@@ -13161,6 +13165,18 @@
   ],
   "ef26178bd63b5b75": "Klappt die laufenden Threads ein.",
   "59f956b4745a8a17": "Klappt die laufenden Threads aus.",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " wartender Thread"],
+        "other": [["count"], " wartende Threads"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Klappt die wartenden Threads zu.",
+  "d5b7c7300bde3c23": "Klappt die wartenden Threads auf.",
   "e590a7ed65dffcee": [
     [
       "count",

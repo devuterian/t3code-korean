@@ -375,6 +375,8 @@ describe("sidebar drag projection", () => {
     const items = [
       marker("working-header"),
       thread("w", "working"),
+      marker("waiting-header"),
+      thread("wait", "waiting"),
       pinnedHeader,
       thread("p", "pinned"),
       divider,
@@ -388,6 +390,7 @@ describe("sidebar drag projection", () => {
     expect(byTime.get("a2")?.y).toBe(-83);
     expect(byTime.get(sidebarMarkerId("working-header"))).toEqual(stationary);
     expect(byTime.get("w")).toEqual(stationary);
+    expect(byTime.get("wait")).toEqual(stationary);
     expect(byTime.get(sidebarMarkerId("pinned-header"))).toEqual(stationary);
   });
 

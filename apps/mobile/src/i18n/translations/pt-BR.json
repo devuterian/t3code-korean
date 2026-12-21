@@ -689,6 +689,7 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "Trabalhando",
+  "0668127573310264": "Aguardando",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -2560,6 +2561,8 @@
   "6274c9c302ffafc6": "Barra lateral",
   "b7b0662e634f2b0f": "Fold working and monitoring threads into a Working section. They return to the top of the list when they need you. While this is on, active threads are ordered by time and cannot be moved.",
   "557a6e22489fb58d": "Seção Trabalhando",
+  "d38fe33366bb028a": "Seção Aguardando",
+  "b95ae71225991ac7": "Mostra as conversas que só aguardam um andamento externo, como o acompanhamento de um pull request, em uma seção Aguardando abaixo de Trabalhando. Desativada, elas ficam em Trabalhando.",
   "bd96d1be6b0a3e4e": "Novas threads",
   "9b342b6e545956b2": "Usar o último projeto",
   "79f104850584367f": "Inicia novas threads no último projeto que você usou neste dispositivo.",
@@ -12369,6 +12372,7 @@
   "c8c52fccfab3ed12": "Dias inativos",
   "bd1801b4c1402c9f": "Os padrões de conclusão automática diferem",
   "a39859173ceced06": "Agrupa as threads em andamento e em monitoramento em uma seção Trabalhando. Elas voltam ao topo da lista quando precisam de você. Enquanto isso estiver ativado, as threads ativas são ordenadas por tempo e não podem ser movidas.",
+  "6b03149b75e8fe1b": "Mostra as conversas que só aguardam um andamento externo, como o acompanhamento de um pull request, em uma seção Aguardando abaixo de Trabalhando. Desativada, elas ficam em Trabalhando.",
   "3a260203f2c67208": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "dd96626316161779": ["Baixar ", ["model"], "?"],
   "99efdf5c165f63db": [
@@ -13111,6 +13115,18 @@
   ],
   "ef26178bd63b5b75": "Recolhe as threads em andamento.",
   "59f956b4745a8a17": "Expande as threads em andamento.",
+  "f060f97f8a45de7d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " thread aguardando"],
+        "other": [["count"], " threads aguardando"]
+      }
+    ]
+  ],
+  "4d08aaf8bd897ff4": "Recolhe os threads aguardando.",
+  "d5b7c7300bde3c23": "Expande os threads aguardando.",
   "e590a7ed65dffcee": [
     [
       "count",

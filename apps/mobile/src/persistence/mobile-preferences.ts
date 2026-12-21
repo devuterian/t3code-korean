@@ -200,6 +200,8 @@ export interface Preferences {
   readonly workingShelfEnabled?: boolean;
   /** Unset means top, the fork default. */
   readonly workingShelfPosition?: SidebarWorkingShelfPosition;
+  /** Unset means on; off keeps threads that only wait on outside progress in Working. */
+  readonly waitingShelfEnabled?: boolean;
   readonly boringSidebarEnabled?: boolean;
   /** Set once the Labs page's unstable-features warning is accepted. */
   readonly labsWarningAccepted?: boolean;
@@ -349,6 +351,7 @@ function sanitizePreferences(parsed: Preferences): Preferences {
     sidebarThreadGroupTint?: boolean;
     workingShelfEnabled?: boolean;
     workingShelfPosition?: SidebarWorkingShelfPosition;
+    waitingShelfEnabled?: boolean;
     boringSidebarEnabled?: boolean;
     labsWarningAccepted?: boolean;
     workflowQuestionKind?: string;
@@ -576,6 +579,9 @@ function sanitizePreferences(parsed: Preferences): Preferences {
   }
   if (isWorkingShelfPosition(parsed.workingShelfPosition)) {
     preferences.workingShelfPosition = parsed.workingShelfPosition;
+  }
+  if (typeof parsed.waitingShelfEnabled === "boolean") {
+    preferences.waitingShelfEnabled = parsed.waitingShelfEnabled;
   }
   if (typeof parsed.boringSidebarEnabled === "boolean") {
     preferences.boringSidebarEnabled = parsed.boringSidebarEnabled;

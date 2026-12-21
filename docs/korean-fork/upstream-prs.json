@@ -170,7 +170,8 @@
   "36593": {
     "title": "fix(mobile): Android navigation bar no longer stays hidden after a skipped keyboard hide",
     "asked": "2026-12-21",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-21"
   },
   "36835": {
     "title": "fix(server): scheduled-task runs no longer wake a snoozed thread",
@@ -330,7 +331,8 @@
   "53811": {
     "title": "feat: threads that only wait on outside progress get a Waiting section",
     "asked": "2026-12-21",
-    "decision": "pending"
+    "decision": "yes",
+    "answered": "2026-12-21"
   },
   "54522": {
     "title": "fix(server): release the old Codex writer when switching accounts mid-turn",

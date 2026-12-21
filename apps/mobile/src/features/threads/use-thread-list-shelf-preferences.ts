@@ -16,6 +16,7 @@ export function useThreadListShelfPreferences() {
   const settledShelfExpanded =
     loaded && preferencesResult.value.threadListSettledShelfExpanded === true;
   const workingShelfEnabled = loaded && preferencesResult.value.workingShelfEnabled !== false;
+  const waitingShelfEnabled = loaded && preferencesResult.value.waitingShelfEnabled !== false;
   const workingShelfPosition = loaded
     ? (preferencesResult.value.workingShelfPosition ?? "top")
     : ("top" as const);
@@ -88,6 +89,7 @@ export function useThreadListShelfPreferences() {
     snoozedShelfExpanded,
     workingShelfEnabled,
     workingShelfPosition,
+    waitingShelfEnabled,
     workingShelfExpanded,
     boringSidebarEnabled,
     collapsedProjectFolderKeys,

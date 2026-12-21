@@ -27,6 +27,7 @@ type Layout = Parameters<SortingStrategy>[0];
 const isShelfHeader = (item: SidebarListItem | undefined) =>
   item?.kind === "marker" &&
   (item.marker === "working-header" ||
+    item.marker === "waiting-header" ||
     item.marker === "snoozed-header" ||
     item.marker === "settled-header");
 
@@ -215,6 +216,7 @@ export function createSidebarSortingStrategy(input: {
       pinned: [],
       active: [],
       working: [],
+      waiting: [],
       snoozed: [],
       settled: [],
     };
@@ -232,7 +234,12 @@ export function createSidebarSortingStrategy(input: {
       if (item.kind === "thread" && item.hidden) continue;
       // Rows under a group heading have their own height.
       if (item.kind === "thread" && item.group === undefined) {
-        if (item.section === "pinned" || item.section === "active" || item.section === "working")
+        if (
+          item.section === "pinned" ||
+          item.section === "active" ||
+          item.section === "working" ||
+          item.section === "waiting"
+        )
           cardHeight ??= rects[index]?.height;
         else slimHeight ??= rects[index]?.height;
       }
@@ -303,18 +310,24 @@ export function createSidebarSortingStrategy(input: {
     const markerIndex = (name: SidebarListMarker) =>
       items.findIndex((item) => item.kind === "marker" && item.marker === name);
     const workingIndex = markerIndex("working-header");
-    const workingOnTop = workingIndex !== -1 && workingIndex < markerIndex("pinned-header");
-    const pushWorking = () => {
-      if (workingIndex === -1) return;
-      marker("working-header");
-      projected.push(...groups.working);
+    const waitingIndex = markerIndex("waiting-header");
+    const workingOnTop = workingIndex === 0 || waitingIndex === 0;
+    const pushWorkShelves = () => {
+      if (workingIndex !== -1) {
+        marker("working-header");
+        projected.push(...groups.working);
+      }
+      if (waitingIndex !== -1) {
+        marker("waiting-header");
+        projected.push(...groups.waiting);
+      }
     };
-    if (workingOnTop) pushWorking();
+    if (workingOnTop) pushWorkShelves();
     marker("pinned-header");
     projected.push(...groups.pinned);
     marker("pinned-divider");
     section("active");
-    if (!workingOnTop) pushWorking();
+    if (!workingOnTop) pushWorkShelves();
     if (
       groups.snoozed.length > 0 ||
       ((active.section !== "snoozed" || (input.snoozedThreadCount ?? 0) > 1) &&
@@ -325,13 +338,19 @@ export function createSidebarSortingStrategy(input: {
     }
     marker("settled-header");
     section("settled");
+    const projectedDivider = projected.findIndex(
+      (item) => item.kind === "marker" && item.marker === "pinned-divider",
+    );
     const heights = projected.map((item) => {
       const index = indices.get(sidebarListItemId(item));
       const rect = index === undefined ? undefined : rects[index];
       const fallback =
         item.kind === "thread" &&
         item.group === undefined &&
-        (item.section === "pinned" || item.section === "active" || item.section === "working")
+        (item.section === "pinned" ||
+          item.section === "active" ||
+          item.section === "working" ||
+          item.section === "waiting")
           ? cardHeight
           : slimHeight;
       const moved =
@@ -368,7 +387,7 @@ export function createSidebarSortingStrategy(input: {
     const result = items.map(() => hidden);
     let top = rects[0].top;
     for (const [projectedIndex, item] of projected.entries()) {
-      if (isShelfHeader(item) && !(workingOnTop && projectedIndex === 0)) {
+      if (projectedIndex > projectedDivider && isShelfHeader(item)) {
         top += shelfSpace;
         shelfSpace = 0;
       }
