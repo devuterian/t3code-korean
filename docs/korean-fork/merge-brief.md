@@ -1,43 +1,11 @@
-# Merge brief (Korean fork)
+# 한국어판 nightly 충돌 해결
 
-Brief for subagents resolving conflicts when an upstream nightly
-(`pingdotgg/t3code`) is merged into the Korean fork. The merge is already in
-progress in `<project path>`; you get a list of files.
+진행 중인 병합에서 배정받은 파일만 편집한다. `conflicts.json`의 `stages`는 1 공통 조상, 2 한국어판(HEAD), 3 업스트림이다. 존재하는 단계만 `git show ':2:경로'`처럼 읽는다. 전체 로그 대신 해당 파일의 변경 이력만 확인한다.
 
-## Sides
+- 구조·API·이동은 업스트림을 따른다. 워크트리 최적화, 계정 풀과 한도, 업데이트, PR 감시, Android 탐색 등 포크 기능을 새 구조에 맞춰 옮긴다. 같은 PR이 이미 반영됐으면 동작이 같은지 확인하고 중복만 제거한다.
+- **UD는 업스트림에서 삭제됐다는 표시일 뿐 삭제 지시가 아니다.** `git diff -M --name-status HEAD...MERGE_HEAD`와 `git grep`으로 이동·분할된 경로를 찾고 포크 전용 변경을 대조한다. 새 위치가 담당 범위 밖이거나 기능이 사라지면 보류한다. DU·이름 변경·의미 충돌도 한쪽으로 일괄 덮지 않는다.
+- [General Translation](../internals/14_i18n.md)을 따른다. JSX는 `<T>`, 렌더 중 일반 문자열은 `const gt = useGT()`와 `gt()` 또는 태그 템플릿, 상수는 `msg()`로 표시한다. 렌더 중에는 `const m = useMessages()`로 받아 `m(entry.label)`을 호출한다. React 밖에서는 메시지 모듈의 `m(msg("…"))`을 쓴다. 렌더 중에 모듈의 `m`을 직접 호출하면 언어 변경이 반영되지 않는다.
+- 영어 원문과 문맥을 기준으로 키를 생성한다. 한국어는 `apps/{web,mobile,desktop}/src/i18n/translations/ko.json`에만 두고 기존 해요체·ICU 변수·JSX 구조를 지킨다. 카탈로그 재생성과 검증은 병합 담당자가 일괄 실행한다.
+- 충돌 표식을 없애되 불확실하면 보류한다. 삭제, 스테이징, 체크아웃, 복원, 커밋, 설치, 전체 검사는 하지 않는다.
 
-- `<<<<<<< HEAD` = the fork (Korean UI copy, fork features, cherry-picked
-  upstream PRs).
-- `>>>>>>> v…-nightly…` = upstream. Read-only helpers:
-  `git show :1:<path>` (base), `:2:<path>` (fork), `:3:<path>` (upstream),
-  `git log --oneline <base>..<upstream tag> -- <path>`.
-
-## Rules
-
-1. **Upstream wins on structure.** Take upstream's code, APIs, renames, new
-   props and behaviour. Then re-apply the fork's changes on top.
-2. **Keep fork translations.** The fork wraps user-visible English in `t("…")`
-   (web, `useTranslation`/`t` from the file's existing import) or
-   `translate("…")` (mobile `../i18n/translate`). Re-wrap the same strings in
-   upstream's new code and keep the import. New upstream strings: wrap them the
-   same way if the neighbouring code does; the Korean dictionary is added later,
-   do not edit `i18n/ko/*` dictionaries.
-3. **Keep fork features** (git-worktree-fast, account pools / Limits accounts,
-   Codex updater, PR watch fixes, One UI navigation on Android, etc.) unless
-   upstream now ships the same thing. Cherry-picked upstream PRs are tagged
-   `(upstream #NNNN)` in fork commit messages; if upstream's version of that PR
-   landed, take upstream's version and drop the fork copy.
-4. **Deleted upstream (`UD`)**: if upstream deleted or moved a file the fork only
-   translated, answer `DELETE` for it and, when you can find where the code
-   moved (`git log --diff-filter=D --stat`, grep the upstream tree), re-apply the
-   fork's `t()`/`translate()` wrapping and fork features in the new location.
-   Do not run `git rm` yourself.
-5. Leave no conflict markers. Keep formatting close to upstream (oxfmt style).
-6. Do not run `git add`, `git checkout`, `git restore`, `git rm`, commits,
-   installs, or repo-wide typecheck/tests. Edit files only.
-
-## Report
-
-One line per file: `path — RESOLVED` (plus a few words if a fork feature was
-dropped or adapted) or `path — DELETE` (plus where the code moved). List
-anything you were unsure about at the end.
+파일별로 `경로 — 해결: 보존·이동한 기능` 또는 `경로 — 보류: 판단 근거와 이동 후보` 한 줄만 보고한다. 삭제가 필요해 보여도 근거만 남긴다.

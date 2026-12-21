@@ -8,11 +8,11 @@ on:
       ref:
         description: Branch, tag, or commit to build
         required: true
-        default: korean-v2
+        default: korean
       version:
         description: Version stamped into the artifact
         required: true
-        default: 0.0.0-ko
+        default: 0.0.0-ko.0
 
 permissions:
   contents: read
@@ -53,23 +53,31 @@ jobs:
           targets: x86_64-unknown-linux-gnu
 
       - name: Build desktop artifact
+        env:
+          BUILD_VERSION: ${{ inputs.version }}
         run: |
+          if ! printf '%s' "$BUILD_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+-ko\.[0-9]+$'; then
+            echo "Invalid version format: $BUILD_VERSION" >&2
+            exit 1
+          fi
           node scripts/build-desktop-artifact.ts \
             --platform linux --target AppImage --arch x64 \
-            --build-version "${{ inputs.version }}" \
+            --build-version "$BUILD_VERSION" \
             --output-dir release --verbose
 
       # Release name plus the electron-updater feed the installed AppImage reads.
       - name: Name the AppImage and write latest-linux.yml
+        env:
+          BUILD_VERSION: ${{ inputs.version }}
         run: |
           mkdir -p out
-          name="T3-Code-Korean-${{ inputs.version }}-linux-x86_64.AppImage"
+          name="T3-Code-Korean-${BUILD_VERSION}-linux-x86_64.AppImage"
           src=$(ls release/*.AppImage | head -1)
           cp "$src" "out/$name"
           sha=$(openssl dgst -sha512 -binary "out/$name" | base64 -w0)
           size=$(stat -c %s "out/$name")
           printf "version: %s\nfiles:\n  - url: %s\n    sha512: %s\n    size: %s\npath: %s\nsha512: %s\nreleaseDate: '%s'\n" \
-            "${{ inputs.version }}" "$name" "$sha" "$size" "$name" "$sha" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
+            "$BUILD_VERSION" "$name" "$sha" "$size" "$name" "$sha" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \
             > out/latest-linux.yml
           cat out/latest-linux.yml
 
