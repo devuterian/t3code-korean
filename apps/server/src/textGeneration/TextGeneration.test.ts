@@ -40,6 +40,7 @@ const makeStaticSnapshot = (snapshot: ServerProvider): ManagedServerProvider => 
   refresh: Effect.succeed(snapshot),
   streamChanges: Stream.empty,
   applyUsageLimits: () => Effect.void,
+  markLimited: () => Effect.void,
 });
 
 const makeTestOrchestrationAdapter = (instanceId: ProviderInstanceId, driver: ProviderDriverKind) =>

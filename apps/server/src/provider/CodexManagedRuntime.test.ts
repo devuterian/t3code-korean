@@ -1,3 +1,4 @@
+import * as GitHubCredentials from "@t3tools/source-control-github/server/GitHubCredentials";
 import * as NodeURL from "node:url";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Stream from "effect/Stream";
@@ -95,6 +96,12 @@ it.live.each([
         baseDir: serverConfig.baseDir,
       }).pipe(
         Effect.provide(ModelManifest.layerTest),
+        Effect.provideService(GitHubCredentials.GitHubCredentials, {
+          get: (host) => Effect.fail(new GitHubCredentials.GitHubNotSignedInError({ host })),
+          saved: () => Effect.succeedNone,
+          fingerprint: () => Effect.die("Unexpected credential fingerprint"),
+          invalidate: () => Effect.void,
+        }),
         Effect.provideService(HostProcess.Environment, {}),
         Effect.provideService(HttpClient.HttpClient, httpClient),
       );
