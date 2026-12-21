@@ -150,6 +150,7 @@ function makeBenchmarkProviderInstance(provider: ServerProvider): ProviderInstan
       getSnapshot: Effect.succeed(provider),
       refresh: Effect.succeed(provider),
       streamChanges: Stream.empty,
+      markLimited: () => Effect.void,
       applyUsageLimits: Effect.fn("wireBench.ProviderInstance.applyUsageLimits")(() => Effect.void),
     },
     snapshotForCwd: Effect.fn("wireBench.ProviderInstance.snapshotForCwd")(() =>

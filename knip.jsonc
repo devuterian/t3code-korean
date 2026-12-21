@@ -38,6 +38,7 @@
         // Korean fork: electron-builder loads the signer by path; the dictionary check runs with Bun.
         "sign-macos-korean.ts",
         "korean-i18n-missing.mjs",
+        "korean-weekly.mjs",
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "macos-after-pack.ts",

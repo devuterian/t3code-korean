@@ -3865,7 +3865,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           ? [project.workspaceRoot]
           : [],
       );
-    try {
+    const resolveLink = async () => {
       const match = await lookup(otherRoots);
       if (match || !localMissing || !reply || signal.aborted) return match ?? relativePath;
       const items =
@@ -3893,9 +3893,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         ),
       );
       return (delegates.length > 0 ? await lookup(delegates) : null) ?? relativePath;
-    } catch {
-      return relativePath;
-    }
+    };
+    return resolveLink().catch(() => relativePath);
   };
   const openMarkdownLink = (
     href: string,
