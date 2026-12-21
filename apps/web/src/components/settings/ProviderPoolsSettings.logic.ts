@@ -14,7 +14,7 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { getProviderSummary } from "./providerStatus";
 
@@ -22,7 +22,7 @@ export function limitedUntilLabel(
   provider: Pick<ServerProvider, "limitedUntil">,
   nowMs: number,
   timestampFormat: TimestampFormat,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string | null {
   if (provider.limitedUntil === undefined || providerLimitedUntilMs(provider, nowMs) === null) {
     return null;
@@ -109,7 +109,7 @@ export interface ProviderPoolCard {
 export function buildProviderPoolCards(
   providers: ReadonlyArray<ServerProvider>,
   providerPools: ProviderPoolSettings,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): ReadonlyArray<ProviderPoolCard> {
   const accounts = providers.filter((provider) => provider.pool?.role !== "pool");
   const drivers = [...new Set(accounts.map((provider) => provider.driver))].filter(
@@ -152,7 +152,7 @@ export function buildProviderPoolCards(
 
 export function modelCoverageLabel(
   coverage: { available: number; total: number },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   return coverage.available === coverage.total
     ? resolve(

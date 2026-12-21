@@ -5,12 +5,12 @@ import type {
 
 import { msg, part, plural, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 /** "2 staged, 1 unstaged, 3 new files", or null when nothing comes along. */
 export function describeChanges(
   changes: ThreadMoveToLocalCheckoutPreview["changes"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string | null {
   const parts = [
     changes.staged > 0 ? resolve(msg`${{ count: changes.staged }} staged`) : null,
@@ -41,7 +41,7 @@ export function describeBranchDistance(
     ThreadMoveToLocalCheckoutPreview,
     "commitsAhead" | "commitsBehind" | "currentLocalBranch"
   >,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string | null {
   const { commitsAhead: ahead, commitsBehind: behind } = preview;
   if (ahead === null || behind === null) return null;
@@ -76,7 +76,7 @@ export function describeMoveResult(
     readonly carriedChanges: boolean;
     readonly previousWorktreeKept: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   return [
     resolve(msg`Now on ${{ branch: result.branch }}.`),
@@ -93,7 +93,7 @@ export function describeMoveResult(
 export function moveErrorMessage(
   error: unknown,
   fallback: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   if (String(error).includes("Unknown request tag")) {
     return resolve(msg("This T3 Code server can't move threads yet. Update it, then try again."));

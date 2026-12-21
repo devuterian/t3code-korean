@@ -26,12 +26,13 @@ import {
   type PreparedConnection,
   type SupervisorConnectionState,
 } from "../connection/model.ts";
+import type { ConnectionCatalogEntry } from "../connection/catalog.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
 import * as Persistence from "../platform/persistence.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
 import type { RpcSession } from "../rpc/session.ts";
-import { createServerEnvironmentAtoms } from "./server.ts";
+import { EnvironmentServers, createServerEnvironmentAtoms } from "./server.ts";
 
 const target = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("auth-environment"),
@@ -118,7 +119,11 @@ it.effect("waits for a newly configured provider and preserves its active auth s
       disconnect: Effect.void,
       retryNow: Effect.void,
     });
+    const entries = yield* SubscriptionRef.make<ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>>(
+      new Map([[target.environmentId, { target, profile: Option.none(), enabled: true }]]),
+    );
     const environments = EnvironmentRegistry.EnvironmentRegistry.of({
+      entries,
       run: (_environmentId, effect) =>
         Effect.provideService(effect, EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
       followStream: (_environmentId, stream) =>
@@ -126,28 +131,33 @@ it.effect("waits for a newly configured provider and preserves its active auth s
     } as EnvironmentRegistry.EnvironmentRegistry["Service"]);
     const configs = new Map<EnvironmentId, ServerConfig>();
     const runtime = Atom.runtime(
-      Layer.merge(
-        Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
-        Layer.succeed(Persistence.EnvironmentCacheStore, {
-          loadShell: () => Effect.succeedNone,
-          saveShell: () => Effect.void,
-          loadThread: () => Effect.succeedNone,
-          saveThread: () => Effect.void,
-          removeThread: () => Effect.void,
-          loadServerConfig: (id) => Effect.sync(() => Option.fromUndefinedOr(configs.get(id))),
-          saveServerConfig: (id, value) =>
-            Effect.sync(() => {
-              configs.set(id, value);
+      EnvironmentServers.layer().pipe(
+        Layer.provideMerge(
+          Layer.merge(
+            Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, environments),
+            Layer.succeed(Persistence.EnvironmentCacheStore, {
+              loadShell: () => Effect.succeedNone,
+              saveShell: () => Effect.void,
+              loadThread: () => Effect.succeedNone,
+              saveThread: () => Effect.void,
+              saveThreadIfNewer: () => Effect.succeed(false),
+              removeThread: () => Effect.void,
+              loadServerConfig: (id) => Effect.sync(() => Option.fromUndefinedOr(configs.get(id))),
+              saveServerConfig: (id, value) =>
+                Effect.sync(() => {
+                  configs.set(id, value);
+                }),
+              loadVcsRefs: () => Effect.succeedNone,
+              saveVcsRefs: () => Effect.void,
+              removeVcsRefs: () => Effect.void,
+              clearVcsRefs: () => Effect.void,
+              clear: (id) =>
+                Effect.sync(() => {
+                  configs.delete(id);
+                }),
             }),
-          loadVcsRefs: () => Effect.succeedNone,
-          saveVcsRefs: () => Effect.void,
-          removeVcsRefs: () => Effect.void,
-          clearVcsRefs: () => Effect.void,
-          clear: (id) =>
-            Effect.sync(() => {
-              configs.delete(id);
-            }),
-        }),
+          ),
+        ),
       ),
     );
     const initialConfigValueAtom = Atom.make(config);

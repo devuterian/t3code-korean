@@ -11,7 +11,7 @@ import { imageContextReference } from "../../lib/composerContextRecords";
 import {
   ensureInlineContextReferences,
   formatInlineContextReference,
-} from "../../lib/composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   citationCommentLanded,
   insertAttachmentReferencesForDraft,

@@ -1,6 +1,5 @@
-import { msg } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import { toastManager } from "../components/ui/toast";
-import { m } from "../i18n/messages";
 import { AsyncResult } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
 import type { ActiveThreadSortOrder } from "@t3tools/contracts/settings";
@@ -15,6 +14,7 @@ import { useStableCallback } from "./useStableCallback";
  * Partial write failures are reported so clients do not mistake them for a completed sync.
  */
 export function useActiveThreadSort() {
+  const m = useMessages();
   const configs = useAtomValue(environmentServerConfigsAtom);
   const { environments } = useEnvironments();
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, "thread sort setting");

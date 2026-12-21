@@ -11,7 +11,7 @@ import {
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { normalizeNativeMarkdownUrl } from "../../lib/markdownLinks";
 import * as Haptics from "expo-haptics";
-import { msg, useGT } from "gt-react-native";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Image, Modal, Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
@@ -22,7 +22,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { ControlPill } from "../../components/ui/ControlPill";
-import { m } from "../../i18n/messages";
 import { downloadAttachmentForPreview } from "../../lib/attachmentDownload";
 import { cropImageRegionAttachment, imagePointAttachment } from "../../lib/imageRegionCrop";
 import { loadLocalAttachmentPreview } from "../../lib/localAttachmentPreview";
@@ -41,6 +40,7 @@ const POINT_MARKER_SIZE = 22;
 
 /** The cropper reads bytes on the device, so a remote image is downloaded once and shown from there. */
 function useLocalImage(source: MediaActionsSource) {
+  const m = useMessages();
   const refreshAssetUrl = useRefreshAssetUrl(
     "environmentId" in source ? source.environmentId : null,
     "resource" in source ? source.resource : null,
@@ -89,7 +89,7 @@ function useLocalImage(source: MediaActionsSource) {
       controller.abort();
       loaded?.dispose();
     };
-  }, [source]);
+  }, [m, source]);
   return state;
 }
 

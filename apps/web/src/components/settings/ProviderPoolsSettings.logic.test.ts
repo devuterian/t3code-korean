@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -49,7 +50,7 @@ describe("buildProviderPoolCards", () => {
   ];
 
   it("makes a card for each driver with two or more accounts", () => {
-    const cards = buildProviderPoolCards(providers, {});
+    const cards = buildProviderPoolCards(providers, {}, mSource);
     expect(cards.map((card) => [card.driver, card.label])).toEqual([[codex, "Codex"]]);
     expect(cards[0]?.candidates.map((candidate) => candidate.instanceId)).toEqual([
       "codex",
@@ -59,7 +60,7 @@ describe("buildProviderPoolCards", () => {
   });
 
   it("marks a third-party endpoint as separate from the accounts that share a home", () => {
-    const [card] = buildProviderPoolCards(providers, {});
+    const [card] = buildProviderPoolCards(providers, {}, mSource);
     const hints = card?.candidates.map((candidate) => candidate.continuationHint);
     expect(hints?.[0]).toContain("same conversations as");
     expect(hints?.[2]).toContain("switching to or from it uses a summary");
@@ -78,6 +79,7 @@ describe("buildProviderPoolCards", () => {
         provider("claude_unknown", claude),
       ],
       {},
+      mSource,
     );
     expect(card?.candidates.map((candidate) => candidate.sameLoginHint)).toEqual([
       "Same login as Claude - iCloud",
@@ -88,15 +90,23 @@ describe("buildProviderPoolCards", () => {
   });
 
   it("reflects the configured pool: ticked accounts, the switch, and whether it can be turned on", () => {
-    const [off] = buildProviderPoolCards(providers, {
-      [codex]: { enabled: false, memberInstanceIds: [id("codex")] },
-    });
+    const [off] = buildProviderPoolCards(
+      providers,
+      {
+        [codex]: { enabled: false, memberInstanceIds: [id("codex")] },
+      },
+      mSource,
+    );
     expect(off?.candidates.map((candidate) => candidate.ticked)).toEqual([true, false, false]);
     expect(off).toMatchObject({ enabled: false, canEnable: false });
 
-    const [on] = buildProviderPoolCards(providers, {
-      [codex]: { enabled: true, memberInstanceIds: [id("codex"), id("codex_2")] },
-    });
+    const [on] = buildProviderPoolCards(
+      providers,
+      {
+        [codex]: { enabled: true, memberInstanceIds: [id("codex"), id("codex_2")] },
+      },
+      mSource,
+    );
     expect(on).toMatchObject({ enabled: true, canEnable: true });
   });
 
@@ -112,20 +122,20 @@ describe("buildProviderPoolCards", () => {
         },
       }),
     ];
-    const cards = buildProviderPoolCards(withPool, {});
+    const cards = buildProviderPoolCards(withPool, {}, mSource);
     expect(cards).toHaveLength(1);
     expect(cards[0]?.candidates).toHaveLength(3);
     expect(cards[0]?.modelCoverage).toEqual({ available: 2, total: 3 });
-    expect(buildProviderPoolCards(providers, {})[0]?.modelCoverage).toBeNull();
+    expect(buildProviderPoolCards(providers, {}, mSource)[0]?.modelCoverage).toBeNull();
   });
 });
 
 describe("modelCoverageLabel", () => {
   it("states the count of models every ticked account offers", () => {
-    expect(modelCoverageLabel({ available: 12, total: 13 })).toBe(
+    expect(modelCoverageLabel({ available: 12, total: 13 }, mSource)).toBe(
       "12 of 13 models are available with the same options in every ticked account",
     );
-    expect(modelCoverageLabel({ available: 6, total: 6 })).toBe(
+    expect(modelCoverageLabel({ available: 6, total: 6 }, mSource)).toBe(
       "All 6 models are available with the same options in every ticked account",
     );
   });
@@ -186,15 +196,15 @@ describe("buildProviderPoolPatch", () => {
 describe("limitedUntilLabel", () => {
   const nowMs = Date.parse("2026-10-19T12:00:00.000Z");
   it("is absent without a future limit", () => {
-    expect(limitedUntilLabel({}, nowMs, "locale")).toBeNull();
+    expect(limitedUntilLabel({}, nowMs, "locale", mSource)).toBeNull();
     expect(
-      limitedUntilLabel({ limitedUntil: "2026-10-19T11:00:00.000Z" }, nowMs, "locale"),
+      limitedUntilLabel({ limitedUntil: "2026-10-19T11:00:00.000Z" }, nowMs, "locale", mSource),
     ).toBeNull();
   });
 
   it("names the time the account is available again", () => {
     expect(
-      limitedUntilLabel({ limitedUntil: "2026-10-19T12:30:00.000Z" }, nowMs, "locale"),
+      limitedUntilLabel({ limitedUntil: "2026-10-19T12:30:00.000Z" }, nowMs, "locale", mSource),
     ).toMatch(/^Limited until /);
   });
 });
@@ -225,6 +235,7 @@ describe("buildProviderPoolCards for non-poolable drivers", () => {
     const cards = buildProviderPoolCards(
       [provider("acpRegistry_devin", acp), provider("acpRegistry_other", acp)],
       {},
+      mSource,
     );
     expect(cards).toEqual([]);
   });

@@ -244,12 +244,18 @@ export const makeTailnetAutoConnect = Effect.fn("TailnetAutoConnect.make")(funct
     if (selfUserId === null) return yield* refuse("identity_unavailable");
     if (whois.value.user.id !== selfUserId) return yield* refuse("user_mismatch");
 
-    const issued = yield* deps.createPairingLink({
-      scopes: AuthStandardClientScopes,
-      subject: CREDENTIAL_SUBJECT,
-      ttl: CREDENTIAL_TTL,
-      label: `Tailnet: ${hostLabel(whois.value.nodeName)}`,
-    });
+    const issued = yield* deps
+      .createPairingLink({
+        scopes: AuthStandardClientScopes,
+        subject: CREDENTIAL_SUBJECT,
+        ttl: CREDENTIAL_TTL,
+        label: `Tailnet: ${hostLabel(whois.value.nodeName)}`,
+      })
+      .pipe(
+        Effect.catchTags({
+          ServerAuthInvalidCredentialError: () => refuse("identity_unavailable"),
+        }),
+      );
     return { credential: issued.credential, expiresAt: issued.expiresAt };
   });
 

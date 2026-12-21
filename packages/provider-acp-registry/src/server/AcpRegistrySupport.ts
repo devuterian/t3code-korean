@@ -26,6 +26,7 @@ import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import { directoryCandidateNames } from "@t3tools/shared/directoryEntries";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Hex from "effect/encoding/Hex";
@@ -49,6 +50,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 
@@ -387,10 +389,15 @@ export const acpRegistryManagedBinaryDirectories = Effect.fn("acpRegistryManaged
     const installsDirectory = input.toolsDir;
     const packageReceiptsDirectory = path.join(registryDirectory, "package-installs");
     const listDirectories = (directory: string) =>
-      fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed((): Array<string> => []));
+      fileSystem.readDirectoryEntries(directory).pipe(
+        Effect.map(directoryCandidateNames),
+        Effect.orElseSucceed(() => []),
+      );
     const directories: Array<string> = [];
 
-    for (const receiptFile of (yield* listDirectories(packageReceiptsDirectory)).toSorted()) {
+    for (const receiptFile of (yield* fileSystem
+      .readDirectory(packageReceiptsDirectory)
+      .pipe(Effect.orElseSucceed(() => []))).toSorted()) {
       const receipt = yield* fileSystem
         .readFileString(path.join(packageReceiptsDirectory, receiptFile))
         .pipe(
@@ -475,7 +482,10 @@ export const acpRegistryManagedBinaryDirectories = Effect.fn("acpRegistryManaged
               commandSegments === undefined
                 ? installRoot
                 : path.join(installRoot, ...commandSegments.slice(0, -1));
-            if (yield* fileSystem.exists(directory).pipe(Effect.orElseSucceed(() => false))) {
+            if (
+              directory === installRoot ||
+              (yield* fileSystem.exists(directory).pipe(Effect.orElseSucceed(() => false)))
+            ) {
               directories.push(directory);
             }
           }
@@ -613,11 +623,13 @@ const layer = (options: AcpRegistryCatalogOptions) =>
 export const layerFromHost = Layer.merge(
   Layer.unwrap(
     Effect.gen(function* () {
-      const { paths } = yield* ProviderHost.ProviderHost;
+      const { paths, isBaseDirShared } = yield* ProviderHost.ProviderHost;
       const path = yield* Path.Path;
       return layer({
         cacheDir: paths.providerStatusCacheDir,
         toolsDir: path.join(paths.baseDir, "tools"),
+        // A host that cannot tell may share the tools with a running server.
+        isToolsDirShared: isBaseDirShared ?? Effect.succeed(true),
         // Beside the built-in driver's runtime temp, short for Windows' 260-character path limit.
         runtimeTempDir: path.join(paths.stateDir, "antigravity-tmp", "acp-registry"),
       });
@@ -631,6 +643,8 @@ export interface AcpRegistryCatalogOptions {
   readonly toolsDir: string;
   /** Owns the temp files of agents whose unpacker cannot clean up after a kill. */
   readonly runtimeTempDir?: string;
+  /** Whether another process may be running installs from `toolsDir`; old npm installs stay while it does. */
+  readonly isToolsDirShared?: Effect.Effect<boolean>;
   readonly registryUrl?: string;
 }
 
@@ -766,11 +780,13 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
   const architecture = yield* HostProcess.Architecture;
   const hostEnvironment = yield* HostProcess.Environment;
   const executableResolver = yield* SpawnExecutableResolution;
+  const homeDirectory = yield* HostProcess.HomeDirectory;
   const resolveExecutable = Effect.fn("AcpRegistryCatalog.resolveExecutable")(function* (
     command: string,
     environment: NodeJS.ProcessEnv,
   ) {
-    return yield* Effect.promise(async () => executableResolver(command, platform, environment));
+    const expanded = expandHomePath(command, homeDirectory);
+    return yield* Effect.promise(async () => executableResolver(expanded, platform, environment));
   });
   const linuxLibc = platform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
   const platformTarget = resolveAcpRegistryPlatformTarget(platform, architecture, linuxLibc);
@@ -824,11 +840,12 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
   const registrySemaphore = yield* Semaphore.make(1);
   // Long installs must only block operations on the same agent.
   const installPermits = new Map<string, Semaphore.Semaphore>();
-  const withInstallPermit = (agentId: string) => {
+  const installPermit = (agentId: string) => {
     const permit = installPermits.get(agentId) ?? Semaphore.makeUnsafe(1);
     installPermits.set(agentId, permit);
-    return permit.withPermits(1);
+    return permit;
   };
+  const withInstallPermit = (agentId: string) => installPermit(agentId).withPermits(1);
   const preparedBinaryReservations = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
 
   const runtimeTempDir = input.runtimeTempDir;
@@ -1699,6 +1716,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
     packageSpec: string,
   ) {
     if (!supportsNpmRetention || !stableVersion.test(agent.version)) return;
+    if (input.isToolsDirShared && (yield* input.isToolsDirShared)) return;
 
     const parent = path.dirname(agentInstallRoot(agent));
     const realParent = yield* fileSystem.realPath(parent);
@@ -2237,9 +2255,10 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
   const hasInstalledBinaryVersion = Effect.fn("AcpRegistryCatalog.hasInstalledBinaryVersion")(
     function* (agentId: string) {
       const agentRoot = path.join(installsDirectory, agentId);
-      const versions = yield* fileSystem
-        .readDirectory(agentRoot)
-        .pipe(Effect.orElseSucceed((): Array<string> => []));
+      const versions = yield* fileSystem.readDirectoryEntries(agentRoot).pipe(
+        Effect.map(directoryCandidateNames),
+        Effect.orElseSucceed(() => []),
+      );
       for (const version of versions) {
         if (version.startsWith(".")) continue;
         for (const candidateTarget of resolveAcpRegistryPlatformTargetCandidates(platformTarget)) {
@@ -2397,12 +2416,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
         yield* fileSystem.makeDirectory(path.dirname(targetPath), { recursive: true });
         yield* fileSystem.rename(archivePath, targetPath);
       } else {
-        const tarCommand =
-          platformTarget === "windows-aarch64" &&
-          paths.platformTarget === "windows-x86_64" &&
-          kind === "zip"
-            ? cliArchiveTarCommand(platform, hostEnvironment)
-            : "tar";
+        const tarCommand = cliArchiveTarCommand(platform, hostEnvironment);
         const listArgs =
           kind === "tar_gz"
             ? ["-tzf", archivePath]
@@ -2739,6 +2753,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
       command = resolvedOverride;
       args = distribution.args;
     } else if (distribution.kind === "npx" || distribution.kind === "uvx") {
+      // The lease is taken under the install permit so a concurrent upgrade cannot prune this version first.
       const installed = yield* withInstallPermit(agent.id)(
         useManagedPackage(
           agent,

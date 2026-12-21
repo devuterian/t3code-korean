@@ -19,7 +19,7 @@ import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
 import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../../config.ts";
-import * as ClaudeAdapterV2 from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeAdapterSupport from "../../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { claudeCliFixtureSource } from "../ClaudeCliAuth.testkit.ts";
@@ -59,7 +59,7 @@ if (process.argv.includes('stream-json')) {
 }
 `;
 
-const layerTest = Layer.merge(ProviderHostLive.layer, ClaudeAdapterV2.layerQueryRunner).pipe(
+const layerTest = Layer.merge(ProviderHostLive.layer, ClaudeAdapterSupport.layerQueryRunner).pipe(
   Layer.provideMerge(Layer.merge(BackgroundPolicy.layer, ServerSecretStore.layer)),
   Layer.provideMerge(
     Layer.mergeAll(

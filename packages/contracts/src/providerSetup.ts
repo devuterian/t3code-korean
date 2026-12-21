@@ -39,6 +39,8 @@ export const ProviderAuthInteraction = Schema.Union([
     requiresConsent: Schema.Boolean,
     acceptsCallback: Schema.optionalKey(Schema.Boolean),
     callbackInputKind: Schema.optionalKey(Schema.Literals(["url", "code"])),
+    // What the user pastes back: the final redirect URL (the default) or a one-time code.
+    callbackKind: Schema.optionalKey(Schema.Literals(["url", "code"])),
   }),
   Schema.Struct({
     type: Schema.Literal("deviceCode"),

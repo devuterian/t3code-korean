@@ -6,19 +6,19 @@ import {
   providerAccountSyncFailureMessage,
   syncedAccountState,
 } from "@t3tools/client-runtime/state/provider-account-sync";
-import { msg } from "gt-react-native";
+import { msg, mSource } from "gt-react-native";
 import type {
   EnvironmentId,
   ProviderAccountOmission,
   ProviderInstanceId,
 } from "@t3tools/contracts";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export function blockNote(
   reason: AccountSyncBlockReason,
   device: string,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   switch (reason) {
     case "same-environment":
@@ -47,7 +47,7 @@ export function syncDestinationChoice(input: {
   readonly destination: AccountSyncEnvironment;
   readonly instanceId: ProviderInstanceId;
 }): SyncDestinationChoice {
-  const { source, destination, instanceId, resolve = m } = input;
+  const { source, destination, instanceId, resolve = mSource } = input;
   const plan = planProviderAccountSync({
     source,
     destinations: [destination],
@@ -131,7 +131,7 @@ export function syncResultRow(input: {
   /** The copy as the destination reports it; undefined until the destination lists it. */
   readonly destinationProvider: Parameters<typeof syncedAccountState>[0];
 }): SyncResultRow {
-  const { cell, accountLabel, sourceLabel, destinationLabel, resolve = m } = input;
+  const { cell, accountLabel, sourceLabel, destinationLabel, resolve = mSource } = input;
   const key = `${cell.instanceId}:${cell.destinationEnvironmentId}`;
   const title = resolve(msg`${{ account: accountLabel }} on ${{ device: destinationLabel }}`);
   if (cell.status === "skipped") {

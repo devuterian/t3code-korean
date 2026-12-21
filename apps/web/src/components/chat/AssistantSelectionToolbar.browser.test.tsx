@@ -25,7 +25,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 import { act, render } from "../../../test/render";
 import { AssistantSelectionToolbar } from "./AssistantSelectionToolbar";
-import { pasteTextToFocusComposer, shouldTypeToFocusComposer } from "./composerFocusRedirect";
+import { shouldPasteToFocusComposer, shouldTypeToFocusComposer } from "./composerFocusRedirect";
 
 it("routes selected assistant text through Cite only when enabled", async () => {
   using _settings = { [Symbol.dispose]: __resetClientSettingsPersistenceForTests };
@@ -83,9 +83,9 @@ it("routes selected assistant text through Cite only when enabled", async () => 
   expect(onCite).not.toHaveBeenCalled();
   const plainText = new DataTransfer();
   plainText.setData("text/plain", "composer paste");
-  expect(pasteTextToFocusComposer(new ClipboardEvent("paste", { clipboardData: plainText }))).toBe(
-    "composer paste",
-  );
+  expect(
+    shouldPasteToFocusComposer(new ClipboardEvent("paste", { clipboardData: plainText })),
+  ).toBe(true);
   __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, typingWithSelection: "cite" });
   const copied = threadChipCopyTarget(
     { environmentId: EnvironmentId.make("environment"), threadId: ThreadId.make("thread") },
@@ -98,14 +98,14 @@ it("routes selected assistant text through Cite only when enabled", async () => 
     encodeComposerContextFragment(copied.fragment!)!,
   );
   const pasteContext = new ClipboardEvent("paste", { clipboardData: context, cancelable: true });
-  expect(pasteTextToFocusComposer(pasteContext)).toBe(copied.value);
+  expect(shouldPasteToFocusComposer(pasteContext)).toBe(true);
   expect(pasteContext.defaultPrevented).toBe(false);
   const files = new DataTransfer();
   files.items.add(new File(["file"], "test.txt", { type: "text/plain" }));
   files.setData("text/plain", "file text");
-  expect(
-    pasteTextToFocusComposer(new ClipboardEvent("paste", { clipboardData: files })),
-  ).toBeNull();
+  expect(shouldPasteToFocusComposer(new ClipboardEvent("paste", { clipboardData: files }))).toBe(
+    true,
+  );
   for (const modifiers of [
     { ctrlKey: true },
     { metaKey: true },
@@ -136,10 +136,10 @@ it("routes selected assistant text through Cite only when enabled", async () => 
     const chunk = new DataTransfer();
     chunk.setData("text/plain", "cd");
     expect(
-      pasteTextToFocusComposer(
+      shouldPasteToFocusComposer(
         new ClipboardEvent("paste", { clipboardData: chunk, cancelable: true }),
       ),
-    ).toBeNull();
+    ).toBe(false);
   });
   expect(onCite).toHaveBeenCalledTimes(1);
   expect(onCite.mock.lastCall?.[1]).toMatchObject({ initialComment: "abcd" });
@@ -148,16 +148,16 @@ it("routes selected assistant text through Cite only when enabled", async () => 
   data.setData("text/plain", "dictated comment");
   await act(async () => {
     expect(
-      pasteTextToFocusComposer(
+      shouldPasteToFocusComposer(
         new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
       ),
-    ).toBeNull();
+    ).toBe(false);
     data.setData("text/plain", " continued");
     expect(
-      pasteTextToFocusComposer(
+      shouldPasteToFocusComposer(
         new ClipboardEvent("paste", { clipboardData: data, cancelable: true }),
       ),
-    ).toBeNull();
+    ).toBe(false);
   });
   expect(onCite.mock.lastCall?.[1]).toMatchObject({ initialComment: "dictated comment continued" });
   await select();
@@ -175,7 +175,7 @@ it("routes selected assistant text through Cite only when enabled", async () => 
     expect(event.defaultPrevented).toBe(false);
   }
   const fallbackPaste = new ClipboardEvent("paste", { clipboardData: plainText, cancelable: true });
-  expect(pasteTextToFocusComposer(fallbackPaste)).toBe("composer paste");
+  expect(shouldPasteToFocusComposer(fallbackPaste)).toBe(true);
   expect(fallbackPaste.defaultPrevented).toBe(false);
   expect(onCite).toHaveBeenCalledTimes(2);
   source.textContent = "x".repeat(ASSISTANT_CITATION_MAX_TEXT_LENGTH + 1);

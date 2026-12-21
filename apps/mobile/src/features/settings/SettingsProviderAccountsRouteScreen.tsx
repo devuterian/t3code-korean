@@ -1,6 +1,6 @@
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT, Var } from "gt-react-native";
+import { useMessages, T, useGT, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -19,7 +19,6 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { m } from "../../i18n/messages";
 
 import type { MenuAction } from "@react-native-menu/menu";
 
@@ -55,6 +54,7 @@ export function SettingsProviderAccountsRouteScreen() {
       <ScreenScrollView
         className="flex-1"
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
@@ -159,6 +159,7 @@ function ProviderAccount({
   readonly provider: ServerProvider;
   readonly divider: boolean;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const environmentId = environment.environmentId;
   const instanceId = provider.instanceId;
@@ -197,7 +198,6 @@ function ProviderAccount({
   const [draft, setDraft] = useState({ id: "", values: {} as Record<string, string> });
   const state = auth.data;
   const interaction = state?.interaction;
-  const acceptsCode = interaction?.type === "browser" && interaction.callbackInputKind === "code";
   const draftId = `${state?.flowId ?? ""}:${interaction?.id ?? ""}`;
   const values = draft.id === draftId ? draft.values : {};
   const active =
@@ -281,7 +281,11 @@ function ProviderAccount({
       }),
     );
   }
+  const callbackIsCode =
+    interaction?.type === "browser" &&
+    (interaction.callbackKind ?? interaction.callbackInputKind) === "code";
   function field(name: string, label: string, secret: boolean) {
+    const oneTimeCode = name === "callback" && callbackIsCode;
     return (
       <TextInput
         accessibilityLabel={label}
@@ -289,18 +293,14 @@ function ProviderAccount({
         placeholderTextColorClassName="accent-foreground-muted"
         placeholder={label}
         secureTextEntry={secret}
+        textContentType={oneTimeCode ? "none" : undefined}
+        importantForAutofill={oneTimeCode ? "no" : undefined}
         autoCapitalize="none"
         autoComplete="off"
-        keyboardType={name === "callback" && !acceptsCode ? "url" : "default"}
+        keyboardType={name === "callback" && !callbackIsCode ? "url" : "default"}
         autoCorrect={false}
         editable={!disabled}
-        maxLength={
-          name === "callback" && acceptsCode
-            ? 4096
-            : secret && interaction?.type === "terminal"
-              ? 4_095
-              : 16_384
-        }
+        maxLength={oneTimeCode ? 4096 : secret && interaction?.type === "terminal" ? 4_095 : 16_384}
         value={values[name] ?? ""}
         onChangeText={(value) => setDraft({ id: draftId, values: { ...values, [name]: value } })}
       />
@@ -629,11 +629,9 @@ function ProviderAccount({
           ) : null}
           {showCallback ? (
             <>
-              {field(
-                "callback",
-                acceptsCode ? gt`Paste the code from Claude` : gt`Final localhost URL`,
-                false,
-              )}
+              {callbackIsCode
+                ? field("callback", gt`Paste the code`, true)
+                : field("callback", gt`Final localhost URL`, false)}
               <SettingsActionRow
                 icon="arrow.right"
                 label={gt`Continue`}

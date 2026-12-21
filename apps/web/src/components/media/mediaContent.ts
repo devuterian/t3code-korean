@@ -5,9 +5,9 @@ import {
   type ImageRegion,
   type PixelRect,
 } from "@t3tools/client-runtime/image-region-citation";
-import { msg } from "gt-react";
+import { type M, getMessages, msg } from "gt-react";
 
-import { m } from "~/i18n/messages";
+import { translatableError } from "@t3tools/client-runtime/errors";
 import { base64Bytes } from "~/lib/base64";
 
 export type AttachPreviewFile = (readFile: () => Promise<File>) => Promise<void>;
@@ -22,20 +22,27 @@ export function resolveProtocolRelativeMediaUrl(src: string): string {
 
 // Data URL escapes are raw bytes, not UTF-8, so `%89` must stay one byte.
 function decodePercentBytes(payload: string) {
-  const encoder = new TextEncoder();
-  return Uint8Array.from(
-    payload
-      .split(/(%[0-9a-f]{2})/i)
-      .flatMap((part) =>
-        /^%[0-9a-f]{2}$/i.test(part)
-          ? [Number.parseInt(part.slice(1), 16)]
-          : [...encoder.encode(part)],
-      ),
-  );
+  const bytes = new TextEncoder().encode(payload);
+  const percent = "%".charCodeAt(0);
+  let write = bytes.indexOf(percent);
+  if (write === -1) return bytes;
+  for (let read = write; read < bytes.length; read++) {
+    const byte = bytes[read]!;
+    if (byte === percent && read + 2 < bytes.length) {
+      const hex = String.fromCharCode(bytes[read + 1]!, bytes[read + 2]!);
+      if (/^[0-9a-f]{2}$/i.test(hex)) {
+        bytes[write++] = Number.parseInt(hex, 16);
+        read += 2;
+        continue;
+      }
+    }
+    bytes[write++] = byte;
+  }
+  return bytes.subarray(0, write);
 }
 
 /** Decodes inline media locally; desktop connect-src omits `data:`, so fetch() cannot read it. */
-function readDataUrlBlob(src: string): Blob {
+function readDataUrlBlob(src: string, m: M): Blob {
   // A fragment is never part of the payload; a literal `#` in data must be escaped as `%23`.
   const url = src.split("#", 1)[0] ?? src;
   const comma = url.indexOf(",");
@@ -43,7 +50,7 @@ function readDataUrlBlob(src: string): Blob {
   const mimeType = (header.split(";", 1)[0] ?? "").trim();
   const payload = url.slice(comma + 1);
   try {
-    if (comma < 0) throw new Error(m(msg("Missing data URL payload.")));
+    if (comma < 0) throw translatableError(msg("Missing data URL payload."));
     const isBase64 = /;\s*base64\s*$/i.test(header);
     // Base64 text is ASCII, so any escape that is not valid UTF-8 is malformed anyway.
     const bytes = isBase64
@@ -65,6 +72,8 @@ async function fetchMediaBlob(src: string): Promise<Blob> {
   if (native && native.status >= 200 && native.status < 300) {
     return new Blob([new Uint8Array(native.data)], { type: native.mimeType });
   }
+  // After the reads: the language can change while they wait on the network.
+  const m = await getMessages();
   const status = native?.status ?? response?.status;
   if (status !== undefined)
     throw new Error(m(msg`The file could not be fetched (HTTP ${{ status }}).`));
@@ -80,11 +89,14 @@ async function fetchMediaBlob(src: string): Promise<Blob> {
 }
 
 export async function readMediaBlob(src: string): Promise<Blob> {
-  if (/^data:/i.test(src)) return readDataUrlBlob(src);
+  const m = await getMessages();
+  if (/^data:/i.test(src)) return readDataUrlBlob(src, m);
   const blob = await fetchMediaBlob(src);
   if (blob.type.split(";", 1)[0] === "text/html") {
     throw new Error(
-      m(msg("This link returned a web page instead of media. Open the original URL.")),
+      (await getMessages())(
+        msg("This link returned a web page instead of media. Open the original URL."),
+      ),
     );
   }
   return blob;
@@ -127,7 +139,7 @@ async function withDecodedImage<T>(
   }
 }
 
-function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToPng(canvas: HTMLCanvasElement, m: M): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (png) =>
@@ -138,7 +150,7 @@ function canvasToPng(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** A video frame is only an intermediate for the crop; JPEG encodes several times faster. */
-function canvasToStill(canvas: HTMLCanvasElement): Promise<Blob> {
+function canvasToStill(canvas: HTMLCanvasElement, m: M): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (still) =>
@@ -154,6 +166,7 @@ export async function readMediaPng(src: string): Promise<Blob> {
   const blob = await readMediaBlob(src);
   if (blob.type.split(";", 1)[0] === "image/png") return blob;
 
+  const m = await getMessages();
   return withDecodedImage(
     blob,
     {
@@ -167,14 +180,14 @@ export async function readMediaPng(src: string): Promise<Blob> {
       const context = canvas.getContext("2d");
       if (!context) throw new Error(m(msg("Image copying is unavailable in this browser.")));
       context.drawImage(image, 0, 0);
-      return canvasToPng(canvas);
+      return canvasToPng(canvas, m);
     },
   );
 }
 
 const VIDEO_FRAME_TIMEOUT_MS = 15_000;
 
-function drawVideoFrame(video: HTMLVideoElement): Promise<Blob> {
+function drawVideoFrame(video: HTMLVideoElement, m: M): Promise<Blob> {
   const { videoWidth: width, videoHeight: height } = video;
   if (width <= 0 || height <= 0) throw new Error(m(msg("The video has no frame to cite.")));
   const canvas = document.createElement("canvas");
@@ -183,10 +196,10 @@ function drawVideoFrame(video: HTMLVideoElement): Promise<Blob> {
   const context = canvas.getContext("2d");
   if (!context) throw new Error(m(msg("Video citing is unavailable in this browser.")));
   context.drawImage(video, 0, 0, width, height);
-  return canvasToStill(canvas);
+  return canvasToStill(canvas, m);
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
+function blobToDataUrl(blob: Blob, m: M): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(String(reader.result)), { once: true });
@@ -212,9 +225,10 @@ export async function readVideoFrame(
   seconds: number,
   shown?: HTMLVideoElement | null,
 ): Promise<string> {
+  const m = await getMessages();
   if (shown && shown.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
     try {
-      return await blobToDataUrl(await drawVideoFrame(shown));
+      return await blobToDataUrl(await drawVideoFrame(shown, m), m);
     } catch {
       // A cross-origin player taints the canvas; load a CORS copy of the moment instead.
     }
@@ -265,7 +279,7 @@ export async function readVideoFrame(
       await seeked;
     }
     try {
-      return await blobToDataUrl(await drawVideoFrame(video));
+      return await blobToDataUrl(await drawVideoFrame(video, m), m);
     } catch (cause) {
       if (cause instanceof DOMException && cause.name === "SecurityError") {
         throw new Error(m(msg("The video's host blocks reading its frames.")), { cause });
@@ -299,6 +313,7 @@ export async function readMediaImageRegion(
   options: { readonly name: string; readonly outlineColor: string },
 ): Promise<File> {
   const blob = await readMediaBlob(src);
+  const m = await getMessages();
   const png = await withDecodedImage(
     blob,
     {
@@ -332,7 +347,7 @@ export async function readMediaImageRegion(
       strokeOutside(context, crop.region, crop.lineWidth * 2);
       context.strokeStyle = options.outlineColor;
       strokeOutside(context, crop.region, crop.lineWidth);
-      return canvasToPng(canvas);
+      return canvasToPng(canvas, m);
     },
   );
   return new File([png], options.name, { type: "image/png" });
@@ -348,6 +363,7 @@ export async function readMediaImagePoint(
   options: { readonly name: string; readonly markerColor: string },
 ): Promise<File> {
   const blob = await readMediaBlob(src);
+  const m = await getMessages();
   const png = await withDecodedImage(
     blob,
     {
@@ -379,7 +395,7 @@ export async function readMediaImagePoint(
       context.arc(markup.x, markup.y, Math.max(2, markup.lineWidth), 0, Math.PI * 2);
       context.fillStyle = options.markerColor;
       context.fill();
-      return canvasToPng(canvas);
+      return canvasToPng(canvas, m);
     },
   );
   return new File([png], options.name, { type: "image/png" });

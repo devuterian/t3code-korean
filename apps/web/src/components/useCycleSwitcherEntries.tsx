@@ -1,8 +1,4 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  getProjectOrderKey,
-  selectProjectGroupingSettings,
-} from "@t3tools/client-runtime/state/project-grouping";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { useNavigate } from "@tanstack/react-router";
@@ -12,17 +8,14 @@ import type { ReactNode } from "react";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useClientSettings } from "../hooks/useSettings";
 import { resolveThreadActionProjectRef } from "../lib/chatThreadActions";
-import {
-  buildSidebarProjectPickerEntries,
-  buildSidebarProjectSnapshots,
-} from "../sidebarProjectGrouping";
-import { useProjects, useServerConfigs, useThreadShells } from "../state/entities";
-import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
+import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
+import { buildSidebarProjectPickerEntries } from "../sidebarProjectGrouping";
+import { useProjects, useServerConfigs, useVisibleThreadShells } from "../state/entities";
+import { useEnvironments } from "../state/environments";
 import { buildThreadRouteParams } from "../threadRoutes";
-import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
+import { useUiStateStore } from "../uiStateStore";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { CYCLE_SWITCHER_MODE, type CycleSwitcherMode } from "./CycleSwitcher.logic";
-import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "./Sidebar.logic";
 
 export interface CycleSwitcherEntry {
   readonly key: string;
@@ -48,43 +41,16 @@ export function useCycleSwitcherEntries(
   const { activeThread, activeDraftThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const threads = useVisibleThreadShells();
   const serverConfigs = useServerConfigs();
   const { environments } = useEnvironments();
-  const primaryEnvironmentId = usePrimaryEnvironmentId();
-  const projectOrder = useUiStateStore((store) => store.projectOrder);
-
-  const projectGroupingSettings = selectProjectGroupingSettings(clientSettings);
-  const environmentLabelById = new Map(
-    environments.map((environment) => [environment.environmentId, environment.label] as const),
-  );
-  const orderedProjects = orderItemsByPreferredIds({
-    items: projects,
-    preferredIds: projectOrder,
-    getId: getProjectOrderKey,
-    getPreferenceIds: (project) => [
-      getProjectOrderKey(project),
-      legacyProjectCwdPreferenceKey(project.workspaceRoot),
-    ],
-  });
+  const projectGroups = useSidebarProjectGroups();
   const contextualProjectRef = resolveThreadActionProjectRef({
     activeDraftThread,
     activeThread: activeThread ?? undefined,
     defaultProjectRef,
     handleNewThread,
   });
-  const unsortedGroups = buildSidebarProjectSnapshots({
-    projects: clientSettings.sidebarProjectSortOrder === "manual" ? orderedProjects : projects,
-    settings: projectGroupingSettings,
-    primaryEnvironmentId,
-    resolveEnvironmentLabel: (environmentId) => environmentLabelById.get(environmentId) ?? null,
-  });
-  const projectGroups = sortLogicalProjectsForSidebar(
-    unsortedGroups,
-    threads,
-    clientSettings.sidebarProjectSortOrder,
-  );
-
   if (mode === CYCLE_SWITCHER_MODE.project) {
     return buildSidebarProjectPickerEntries({
       groups: projectGroups,

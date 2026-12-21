@@ -1,7 +1,7 @@
 import { isReservedProviderInstanceId } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export type WizardNavigation =
   | { readonly kind: "navigate"; readonly step: number }
@@ -64,7 +64,7 @@ const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
 export function validateInstanceId(
   id: string,
   existing: ReadonlySet<string>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string | null {
   if (id.length === 0) return resolve(msg("Instance ID is required."));
   if (id.length > 64) return resolve(msg("Instance ID must be 64 characters or fewer."));

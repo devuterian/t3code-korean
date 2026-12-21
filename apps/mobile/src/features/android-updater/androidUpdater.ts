@@ -2,10 +2,9 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
 import { Directory, File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
-import { msg } from "gt-react-native";
+import { getMessages, msg } from "gt-react-native";
 import { Platform } from "react-native";
 
-import { m } from "../../i18n/messages";
 import { AppInstaller } from "../../native/appInstaller";
 import type {
   AndroidUpdatePreferences,
@@ -156,8 +155,8 @@ async function runCheck(manual: boolean) {
     } else {
       throw new Error(
         response.status === 403 || response.status === 429
-          ? m(msg("GitHub is limiting update checks. Try again in an hour."))
-          : m(msg`GitHub returned an error (${{ status: response.status }}).`),
+          ? (await getMessages())(msg("GitHub is limiting update checks. Try again in an hour."))
+          : (await getMessages())(msg`GitHub returned an error (${{ status: response.status }}).`),
       );
     }
   } catch (cause) {
@@ -167,7 +166,10 @@ async function runCheck(manual: boolean) {
       setSnapshot({
         phase: {
           type: "error",
-          message: cause instanceof Error ? cause.message : m(msg("Could not check for updates.")),
+          message:
+            cause instanceof Error
+              ? cause.message
+              : (await getMessages())(msg("Could not check for updates.")),
           release: null,
         },
       });
@@ -228,7 +230,8 @@ export async function downloadAndInstallAndroidUpdate(release: KoreanAndroidRele
   let lastPercent = 0;
   try {
     // Releases cached before the URL was pinned are refused here too.
-    if (!isKoreanReleaseDownloadUrl(release.apkUrl)) throw new Error(m(msg("Download failed.")));
+    if (!isKoreanReleaseDownloadUrl(release.apkUrl))
+      throw new Error((await getMessages())(msg("Download failed.")));
     directory.create({ intermediates: true, idempotent: true });
     const file = new File(directory, `t3code-ko-${release.version}.apk`);
     await File.downloadFileAsync(release.apkUrl, file, {
@@ -244,14 +247,16 @@ export async function downloadAndInstallAndroidUpdate(release: KoreanAndroidRele
     });
     if (file.size !== release.apkSize) {
       file.delete();
-      throw new Error(m(msg("The download was incomplete. Try again.")));
+      throw new Error((await getMessages())(msg("The download was incomplete. Try again.")));
     }
     // GitHub publishes a SHA-256 for newer assets; without one the size check is all we have.
     if (release.apkSha256) {
       const actual = AppInstaller.sha256File ? await AppInstaller.sha256File(file.uri) : null;
       if (actual !== release.apkSha256) {
         file.delete();
-        throw new Error(m(msg("The downloaded update failed verification. Try again.")));
+        throw new Error(
+          (await getMessages())(msg("The downloaded update failed verification. Try again.")),
+        );
       }
     }
     setSnapshot({ phase: { type: "ready", release, fileUri: file.uri } });
@@ -262,7 +267,8 @@ export async function downloadAndInstallAndroidUpdate(release: KoreanAndroidRele
     setSnapshot({
       phase: {
         type: "error",
-        message: cause instanceof Error ? cause.message : m(msg("Download failed.")),
+        message:
+          cause instanceof Error ? cause.message : (await getMessages())(msg("Download failed.")),
         release,
       },
     });
@@ -276,7 +282,7 @@ export async function downloadAndInstallAndroidUpdate(release: KoreanAndroidRele
  * unknown apps" grant, opens that setting first; `resumeAndroidUpdateInstall`
  * continues when the app comes back to the foreground.
  */
-export function installDownloadedUpdate() {
+export async function installDownloadedUpdate() {
   const phase = snapshot.phase;
   if (!AppInstaller || phase.type !== "ready") return;
   try {
@@ -291,7 +297,10 @@ export function installDownloadedUpdate() {
     setSnapshot({
       phase: {
         type: "error",
-        message: cause instanceof Error ? cause.message : m(msg("Could not open the installer.")),
+        message:
+          cause instanceof Error
+            ? cause.message
+            : (await getMessages())(msg("Could not open the installer.")),
         release: phase.release,
       },
     });

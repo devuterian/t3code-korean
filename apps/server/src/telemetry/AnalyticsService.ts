@@ -182,17 +182,12 @@ export const make = Effect.gen(function* () {
   // the current login shell. Clients were told the setting decides by then, so the shell's value
   // can only opt out.
   const variableEnabled = Effect.suspend((): Effect.Effect<Option.Option<boolean>> => {
-    if (
-      !policyAllows ||
-      isDoNotTrackSet(hostEnvironment) ||
-      Option.contains(telemetryConfig.enabled, false)
-    )
-      return Effect.succeedSome(false);
+    if (!policyAllows || isDoNotTrackSet(hostEnvironment)) return Effect.succeedSome(false);
     if (!awaitingShellConsent) return Effect.succeed(telemetryConfig.enabled);
     if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
       return Effect.succeedSome(false);
     return environmentOptsOut(hostEnvironment).pipe(
-      Effect.map((optsOut) => (optsOut ? Option.some(false) : telemetryConfig.enabled)),
+      Effect.map((optsOut) => (optsOut ? Option.some(false) : Option.none())),
     );
   });
   const httpClient = yield* HttpClient.HttpClient;
