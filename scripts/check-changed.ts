@@ -274,6 +274,32 @@ export const comparisonBase = Effect.fn("checkChanged.comparisonBase")(function*
   root: string,
   explicitRef: Option.Option<string>,
 ) {
+  // During a resolved --no-commit merge, HEAD still points at the old branch.
+  // Comparing to its merge base would include the incoming branch's entire diff.
+  if (Option.isSome(explicitRef)) {
+    const ref = explicitRef.value;
+    const pending = yield* gitLines(root, [
+      "rev-parse",
+      "--verify",
+      "-q",
+      "MERGE_HEAD^{commit}",
+    ]).pipe(Effect.orElseSucceed(() => []));
+    if (pending.length === 1) {
+      const [target] = yield* gitLines(root, [
+        "rev-parse",
+        "--verify",
+        "--end-of-options",
+        ref + "^{commit}",
+      ]);
+      if (target && target === pending[0]) {
+        if ((yield* gitLines(root, ["ls-files", "--unmerged"])).length > 0) {
+          return yield* Effect.fail("check:changed: resolve merge conflicts before checking.");
+        }
+        const ahead = yield* git(root, ["rev-list", "--count", target + "..HEAD"]);
+        return { ref, base: target, ahead: Number(ahead.toString()) };
+      }
+    }
+  }
   const candidates = Option.isSome(explicitRef)
     ? [{ ref: explicitRef.value, rev: explicitRef.value }]
     : (yield* gitLines(root, ["remote"])).map((name) => ({
