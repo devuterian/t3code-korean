@@ -456,3 +456,21 @@ it("reports which input category changed when files mutate during a passing run"
     NodeFS.existsSync(NodePath.join(project.root, "node_modules/.cache/check-changed.json")),
   ).toBe(false);
 });
+
+it.each([1, 2])(
+  "passes a single-slot budget to nested test runners only at one slot (%i)",
+  (slots) => {
+    using project = launcherFixture();
+    project.write("packages/example/local.test.ts", "export {};\n");
+    project.write(".github/scripts/local.test.mjs", "export {};\n");
+    project.write("apps/web/src/local.ts", "export {};\n");
+    const result = project.run("", ["--concurrency", String(slots)]);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    const calls = project.calls().map(({ args }) => args);
+    const vitest = calls.filter((args) => args[0] === "test");
+    expect(vitest).toHaveLength(2);
+    for (const args of vitest) expect(args.includes("--no-file-parallelism")).toBe(slots === 1);
+    const node = calls.find((args) => args.includes("--test"));
+    expect(node?.includes("--test-concurrency=1")).toBe(slots === 1);
+  },
+);

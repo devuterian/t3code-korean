@@ -224,7 +224,8 @@ function check(tag) {
   );
   git("rev-parse", "--verify", `refs/tags/${tag}^{commit}`);
   logged("install", "pnpm", ["install", "--frozen-lockfile"]);
-  logged("check", vp, ["run", "check:changed", tag, "--concurrency", "2", "--compact"]);
+  const slots = process.env.CHECK_CHANGED_CONCURRENCY === "1" ? "1" : "2";
+  logged("check", vp, ["run", "check:changed", tag, "--concurrency", slots, "--compact"]);
   return { tag, ok: true };
 }
 function i18n(verify) {
