@@ -13,7 +13,7 @@ on:
       version:
         description: Version stamped into the artifact
         required: true
-        default: 0.0.0-ko
+        default: 0.0.0-ko.0
 
 permissions:
   contents: read
