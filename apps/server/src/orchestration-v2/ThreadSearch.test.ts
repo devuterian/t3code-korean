@@ -1071,6 +1071,17 @@ it.layer(layerTest)("ThreadSearch.searchThreads", (it) => {
         ),
         [wordStart],
       );
+      // A full title page can skip messages only below the first reserved slot.
+      for (let i = 0; i < 3; i++) {
+        yield* projections.apply(
+          thread(ThreadId.make(`thread:more-${i}`), project, { title: `Auth ${i}` }),
+        );
+      }
+      const four = yield* search.searchThreads({ query: "auth", projectId: project, limit: 4 });
+      const five = yield* search.searchThreads({ query: "auth", projectId: project, limit: 5 });
+      assert.equal(four.matches.length, 4);
+      assert.deepEqual(five.matches.slice(0, 4), four.matches);
+      assert.equal(five.matches[4]?.threadId, messageOnly);
       // Exact matching finds nothing, so one typo is forgiven.
       assert.deepEqual(
         (yield* search.searchThreads({ query: "tokesn", projectId: project })).matches.map(
