@@ -227,21 +227,20 @@ function check(tag) {
   logged("check", vp, ["run", "check:changed", tag, "--concurrency", "2", "--compact"]);
   return { tag, ok: true };
 }
-function i18n(verify) {
+async function i18n(verify) {
+  const { koreanEntriesToReview } = await import("./korean-i18n-missing.mjs");
   if (!verify)
     for (const app of apps)
       logged(`generate-${app}`, vp, ["run", "i18n:generate"], NodePath.resolve("apps", app));
-  const report = NodePath.join(cache, `missing-${process.pid}__del-tmp.json`);
-  exec(process.execPath, ["scripts/korean-i18n-missing.mjs", "--json", report]);
-  const data = json(report),
+  const data = {},
     counts = {},
     entries = [];
   let forbidden = 0;
   for (const app of apps) {
-    requireOk(Array.isArray(data[app]), `missing report: ${app}`);
     const dir = `apps/${app}/src/i18n/translations`;
     const ko = json(`${dir}/ko.json`),
       en = json(`${dir}/en.json`);
+    data[app] = koreanEntriesToReview(en, ko);
     const keys = new Set(data[app].map((item) => item.key));
     for (const [key, source] of Object.entries(en)) {
       const val = ko[key];
@@ -257,8 +256,7 @@ function i18n(verify) {
       ),
     ).length;
   }
-  NodeFS.writeFileSync(report, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
-  NodeFS.renameSync(report, NodePath.join(cache, "missing.json"));
+  save("missing.json", data);
   if (verify) {
     try {
       logged("i18n-check", process.execPath, ["scripts/i18n-check.ts"]);

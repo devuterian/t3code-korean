@@ -72,12 +72,8 @@ const words = (value) =>
       .match(/[A-Za-z]{2,}/g) ?? []
   ).filter((word) => !NEUTRAL_WORDS.has(word));
 
-const report = {};
-for (const app of APPS) {
-  const dir = NodePath.join(ROOT, "apps", app, "src/i18n/translations");
-  const en = JSON.parse(NodeFS.readFileSync(NodePath.join(dir, "en.json"), "utf8"));
-  const ko = JSON.parse(NodeFS.readFileSync(NodePath.join(dir, "ko.json"), "utf8"));
-  report[app] = [];
+export function koreanEntriesToReview(en, ko) {
+  const entries = [];
   for (const [key, source] of Object.entries(en)) {
     const value = ko[key];
     const untranslated =
@@ -86,16 +82,26 @@ for (const app of APPS) {
       words(source).length > 0;
     const translation = text(value);
     if (untranslated || isFormal(translation) || hasConflictingTerm(text(source), translation)) {
-      report[app].push({ key, en: source, ko: untranslated ? null : value });
+      entries.push({ key, en: source, ko: untranslated ? null : value });
     }
   }
+  return entries;
 }
 
-const jsonIndex = process.argv.indexOf("--json");
-if (jsonIndex !== -1) {
-  NodeFS.writeFileSync(process.argv[jsonIndex + 1], `${JSON.stringify(report, null, 2)}\n`);
-}
-for (const app of APPS) {
-  console.log(`${app}: ${report[app].length} to translate`);
-  for (const entry of report[app].slice(0, 20)) console.log(`  ${entry.key} ${text(entry.en)}`);
+if (import.meta.main) {
+  const report = {};
+  for (const app of APPS) {
+    const dir = NodePath.join(ROOT, "apps", app, "src/i18n/translations");
+    const en = JSON.parse(NodeFS.readFileSync(NodePath.join(dir, "en.json"), "utf8"));
+    const ko = JSON.parse(NodeFS.readFileSync(NodePath.join(dir, "ko.json"), "utf8"));
+    report[app] = koreanEntriesToReview(en, ko);
+  }
+  const jsonIndex = process.argv.indexOf("--json");
+  if (jsonIndex !== -1) {
+    NodeFS.writeFileSync(process.argv[jsonIndex + 1], `${JSON.stringify(report, null, 2)}\n`);
+  }
+  for (const app of APPS) {
+    console.log(`${app}: ${report[app].length} to translate`);
+    for (const entry of report[app].slice(0, 20)) console.log(`  ${entry.key} ${text(entry.en)}`);
+  }
 }
