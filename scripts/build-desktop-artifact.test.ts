@@ -948,6 +948,30 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("accepts the Korean Windows workflow default in the packaging script", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const workflow = yield* fs.readFileString(
+        yield* path.fromFileUrl(
+          new URL("../.github/workflows/korean-desktop-windows.yml", import.meta.url),
+        ),
+      );
+      const version = Schema.Struct({ default: Schema.String });
+      const inputs = Schema.Struct({ version });
+      const dispatch = Schema.Struct({ inputs });
+      const { on } = yield* Schema.decodeEffect(
+        fromYaml(Schema.Struct({ on: Schema.Struct({ workflow_dispatch: dispatch }) })),
+      )(workflow);
+      const script = yield* fs.readFileString(
+        yield* path.fromFileUrl(new URL("./korean-release-win.ps1", import.meta.url)),
+      );
+      const pattern = /\$Version -notmatch '([^']+)'/u.exec(script)?.[1];
+      assert.isDefined(pattern);
+      assert.match(on.workflow_dispatch.inputs.version.default, new RegExp(pattern, "u"));
+    }),
+  );
+
   it.effect("packages the macOS preview's PR bundle as untrusted", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
