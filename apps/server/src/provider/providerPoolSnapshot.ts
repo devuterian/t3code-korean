@@ -32,10 +32,9 @@ const intersectByName = <Entry extends { readonly name: string }>(
   lists: ReadonlyArray<ReadonlyArray<Entry>>,
 ): ReadonlyArray<Entry> => {
   const [first, ...rest] = lists;
-  if (first === undefined) return [];
-  return first.filter((entry) =>
-    rest.every((list) => list.some((candidate) => candidate.name === entry.name)),
-  );
+  if (!first?.length) return [];
+  const names = rest.map((list) => new Set(list.map((entry) => entry.name)));
+  return first.filter((entry) => names.every((set) => set.has(entry.name)));
 };
 
 /** What a dispatch can send for a model: option ids, their choices, and their defaults. */
@@ -63,26 +62,34 @@ function makePoolEntry(
   members: ReadonlyArray<ServerProvider>,
 ): ServerProvider {
   const healthiest = healthiestMember(members);
-  const slugs = [...new Set(members.flatMap((member) => member.models.map((model) => model.slug)))];
+  const slugs = new Set<string>();
+  const [primary, ...others] = members.map((member) => {
+    const bySlug = new Map<string, ServerProvider["models"][number]>();
+    for (const model of member.models) {
+      slugs.add(model.slug);
+      if (!bySlug.has(model.slug)) bySlug.set(model.slug, model);
+    }
+    return bySlug;
+  });
   // A failover re-sends the run's options to another member, so a model is
   // shared only when every member accepts the same options for it.
-  const sharedSlugs = new Set(
-    slugs.filter((slug) => {
-      const signatures = members.map((member) => {
-        const model = member.models.find((candidate) => candidate.slug === slug);
-        return model === undefined ? undefined : optionSignature(model);
-      });
-      return signatures.every(
-        (signature) => signature !== undefined && signature === signatures[0],
-      );
-    }),
-  );
-  const models = members
-    .flatMap((member) => member.models)
-    .filter((model, index, all) => {
-      if (!sharedSlugs.has(model.slug)) return false;
-      return all.findIndex((candidate) => candidate.slug === model.slug) === index;
-    });
+  const models: Array<ServerProvider["models"][number]> = [];
+  const droppedModels: string[] = [];
+  for (const slug of slugs) {
+    const model = primary?.get(slug);
+    const signature = model && optionSignature(model);
+    if (
+      model &&
+      others.every((catalog) => {
+        const candidate = catalog.get(slug);
+        return candidate !== undefined && optionSignature(candidate) === signature;
+      })
+    ) {
+      models.push(model);
+    } else {
+      droppedModels.push(slug);
+    }
+  }
   const groupKeys = new Set(members.map((member) => member.continuation?.groupKey ?? null));
   const sharedGroupKey = groupKeys.size === 1 ? (first.continuation?.groupKey ?? null) : null;
   return {
@@ -118,7 +125,7 @@ function makePoolEntry(
     pool: {
       role: "pool",
       memberInstanceIds: pool.memberInstanceIds,
-      droppedModels: slugs.filter((slug) => !sharedSlugs.has(slug)),
+      droppedModels,
     },
   };
 }
