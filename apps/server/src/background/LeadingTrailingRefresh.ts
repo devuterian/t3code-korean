@@ -63,8 +63,11 @@ export const make = Effect.fn("LeadingTrailingRefresh.make")(function* <K, A, E>
         if (pending === undefined) {
           return [undefined, new Map(state).set(key, { current: requested, trailing: null })];
         }
-        const next = pending.trailing ?? requested;
-        return [next, new Map(state).set(key, { current: pending.current, trailing: next })];
+        if (pending.trailing !== null) return [pending.trailing, state];
+        return [
+          requested,
+          new Map(state).set(key, { current: pending.current, trailing: requested }),
+        ];
       },
     );
     if (trailing === null) {
