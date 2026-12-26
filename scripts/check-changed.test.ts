@@ -233,16 +233,18 @@ function launcherFixture() {
   NodeFS.mkdirSync(records);
   return {
     root,
+    git,
     source,
     write,
     run(
       failStep = "",
       extraArgs: ReadonlyArray<string> = [],
       extraEnv: Record<string, string> = {},
+      ref = "HEAD",
     ) {
       return NodeChildProcess.spawnSync(
         process.execPath,
-        ["scripts/check-changed.ts", ...extraArgs, "HEAD"],
+        ["scripts/check-changed.ts", ...extraArgs, ref],
         {
           cwd: root,
           encoding: "utf8",
@@ -265,6 +267,33 @@ function launcherFixture() {
     },
   };
 }
+
+it("compares a resolved merge with its requested incoming tag before and after commit", () => {
+  using project = launcherFixture();
+  const { git, write } = project;
+  git("switch", "-c", "incoming");
+  write("upstream.md", "incoming\n");
+  git("add", "upstream.md");
+  git("commit", "-m", "incoming");
+  git("tag", "-a", "nightly", "-m", "nightly");
+  git("switch", "-c", "fork", "HEAD^");
+  write("local.md", "local\n");
+  git("add", "local.md");
+  git("commit", "-m", "local");
+  git("merge", "--no-commit", "--no-ff", "nightly");
+  const check = (ref: string) => {
+    const result = project.run("", [], {}, ref);
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    return result.stdout;
+  };
+  const tag = git("rev-parse", "nightly^{commit}").toString().slice(0, 12);
+  expect(check("HEAD")).toContain(
+    "1 files since " + git("rev-parse", "HEAD").toString().slice(0, 12),
+  );
+  expect(check("nightly")).toContain("1 files since " + tag);
+  git("commit", "-m", "merge");
+  expect(check("nightly")).toContain("1 files since " + tag);
+});
 
 it("invalidates cached checks for same-size tracked binary edits", () => {
   using project = launcherFixture();
