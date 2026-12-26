@@ -1067,6 +1067,15 @@ export const make = Effect.gen(function* () {
       title: item.thread.title,
       source: "title",
     }));
+    // Below five results no slot is reserved for messages. A full title
+    // page then cannot change, even if the message index has more hits.
+    const reserved = Math.floor(limit / 5);
+    if (
+      titleRanked.length === candidates.length ||
+      (reserved === 0 && titleHits.length === limit)
+    ) {
+      return { matches: titleHits };
+    }
     // The message slots are for threads the titles miss: a weaker title match
     // found again by its messages would push out a better one.
     const shown = new Set(titleRanked.map(({ item }) => item.thread.id));
@@ -1085,7 +1094,7 @@ export const make = Effect.gen(function* () {
       }));
     // Titles come first, but a fifth of the slots stay for message matches,
     // as the palette keeps its "In messages" section.
-    const messageSlots = Math.min(messageHits.length, Math.floor(limit / 5));
+    const messageSlots = Math.min(messageHits.length, reserved);
     return {
       matches: [...titleHits.slice(0, limit - messageSlots), ...messageHits].slice(0, limit),
     };
