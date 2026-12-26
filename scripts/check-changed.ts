@@ -662,6 +662,8 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
         ];
   const compilerFiles = compilerApps.reduce((count, app) => count + app.names.length, 0);
 
+  // A single outer slot still lets test runners start a worker per file.
+  const vitestSerial = concurrency === 1 ? ["--no-file-parallelism"] : [];
   const steps: Array<Step<never>> = [
     ...(runPatchCheck ? [{ name: "unused patches", run: checkPatches }] : []),
     ...(preResults.length === 0 && present.length > 0
@@ -702,6 +704,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
             ...command(`test (${vitestTests.length} files)`, [
               "test",
               "run",
+              ...vitestSerial,
               "--passWithNoTests",
               ...vitestTests,
             ]),
@@ -715,6 +718,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
             "exec",
             "node",
             "--test",
+            ...(concurrency === 1 ? ["--test-concurrency=1"] : []),
             ...nodeTests,
           ]),
         ]
@@ -725,6 +729,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
             ...command(`react compiler (${compilerFiles} files)`, [
               "test",
               "run",
+              ...vitestSerial,
               ...compilerApps.map((app) => app.test),
               "-t",
               compilerApps.flatMap((app) => app.pattern).join("|"),

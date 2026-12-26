@@ -14,7 +14,7 @@ w preflight
 
 - `preflight`는 로컬 추적 브랜치 기준이다. 병합 전 `git fetch origin korean` 후 다시 확인한다. `korean`이 아니거나 변경 파일·미푸시 커밋·뒤처진 커밋·진행 중인 병합이 있으면 **중지하고 목록을 보고한다**. 임의 stash, reset, rebase, 삭제, 기존 커밋 동반 푸시 금지. 렌더·디스크·조회 오류도 먼저 해결한다.
 - `TAG`와 `PREV`가 같으면 PR 단계만 진행한다. 다르면 출력의 `TAG`를 고정해 `w merge --tag "$TAG"`. 충돌 시 `$C/conflicts.json`의 파일만 [병합 지침](merge-brief.md)에 맞춰 해결한다. UD 자동 삭제 금지. `git ls-files -u`와 `git diff --cached --check` 확인, 해결한 경로만 스테이징한다.
-- 병합 후 `package.json`에 맞춰 Node·pnpm을 선택한다. `w check --tag "$TAG"`로 고정 의존성 설치와 변경분 검사를 실행한다. 실패 시 반환된 로그의 앞뒤만 읽고 고친다. 전체 테스트는 돌리지 않는다.
+- 병합 후 `package.json`에 맞춰 Node·pnpm을 선택한다. `w check --tag "$TAG"`로 고정 의존성 설치와 변경분 검사를 실행한다. 실패 시 반환된 로그의 앞뒤만 읽고 고친다. 전체 테스트는 돌리지 않는다. 메모리가 부족할 때는 `CHECK_CHANGED_CONCURRENCY=1 w check --tag "$TAG"`로 검사 단계와 테스트 파일을 하나씩 실행한다. 시간이 더 걸릴 수 있다.
 
 ## 2. 번역·검증
 
